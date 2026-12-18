@@ -27,7 +27,41 @@ We will assume our app has 10.000 users today and users are doubling every few m
 - Is the app Read-Heavy or Write-Heavy?
 For a photo sharing app, people scroll their feed way more than they post. Basically we can say people scrolling photos (Read) more than they upload (Write). Therefore it makes sense you spend your effort on the reading path.
 - What can you never lose? and what you can afford to lose?
-We cannot afford user's uploaded photos, if we lose it equals to lost a customer for life. But the count of likes of a photo can be off by three for a few seconds, probably nobody's going to notice.
-Knowing the differences tells where to spend money on durability and where to relax. Because
+We cannot afford to lose user's uploaded photos, if we lose it equals to lost a customer for life. But the count of likes of a photo can be off by three for a few seconds, probably nobody's going to notice.
+Knowing the differences tells where to spend money on durability and where to relax.
+- How much latency can you afford?
+Opening the feed needs to feel instant, say under 200 milliseconds. Otherwise, users will feel the lag.
+But what about uploading a photo?. People will happily wait two or three seconds to upload the photo because uploading feels like work. So you can do slow, heavy processing on the upload path, but you want super fast loading of photos on the feed.
+- What does it cost?
+Every copy of your data, every extra server, every cache. You have to pay that bill each month.
+The right design isn't the one with the most components. The right design is the one that meets the first four answers for the least money.
 
-14:10
+# Monolith or Microservices
+Your photo app's requirements are clearly defined. Now we have one important decision to make about the app. Should the app be monolith or microservices?
+
+## Monolith
+In monolith architecture, the whole app is one codebase and this codebase is deployed as one unit.
+One thing you should remember is that when you deploy a change to any of these parts in your codebase, for example, you change the sign up page, you will have to deploy the whole thing again. If I have to summarize, monolith means one codebase, one deployment, one thing running on your servers. 
+
+## Microservices
+In microservices architecture, we split that one program into many small, separate programs. There will be one service for uploading photos, one for loading feed. There will be a notification service, one service for likes, and each service will have its own codebase, and each service gets deployed on its own and runs on its own servers.
+
+This can be done because each service is a separate program now. And since they're separate programs, they talk to each other over the network. They have to make network calls to talk to each other. Now, everyone thinks microservices are the real deal and the monolith is something to be embarrassed about. That's completely wrong. 
+
+For our photo app today, when we have only a few thousand users, the monolith is the correct choice. 
+Think about what the monolith gives you. Everything is stored in one codebase. All functionalities can directly talk to each other with function calls. No network in between, nothing to fail. There's one thing to deploy, one thing to test, one place to look when something breaks. A small team moves fast in a monolith because it is less complex.
+
+## Why would anyone split monolith to microservices?
+There are two reasons:
+- The first is independent scaling.
+Remember, our app is read-heavy. Users scroll more photos than they upload. Now, imagine the feed scrolling needs 10 servers to cater to all users, while uploads need only two servers. In a monolith, you can't scale just the feed. You scale everything together. So, if you scale to 10 servers for feed, the upload functionality will also be scaled to 10 servers. But if you use microservices and split the feed into its own service, then you scale only the feed service. In this case, you can also scale upload services independently to two to three servers based on load.
+- The second reason is team size.
+When 40 engineers all deploy one codebase, they queue up behind each other and step on each other's changes. Give each team its own service, and each team can work on its own schedule without asking permission.
+Microservices have downsides too. Every service has to make a network call to talk to other services, and a network call can be slow, can time out, can fail halfway.
+
+---
+
+In most companies you'll actually join, run a monolith plus a handful of services that got split off. Not one giant program, not 300 tiny ones. A monolith with a few satellites.
+So for our photo app, we start as the monolith and split a piece out only when that piece gives you a reason.
+
+**NOTES**: Remember that you should take decisions based on requirements, not on buzzwords.
