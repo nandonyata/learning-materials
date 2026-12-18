@@ -65,3 +65,17 @@ In most companies you'll actually join, run a monolith plus a handful of service
 So for our photo app, we start as the monolith and split a piece out only when that piece gives you a reason.
 
 **NOTES**: Remember that you should take decisions based on requirements, not on buzzwords.
+
+---
+
+# Vertical & Horizontal Scaling
+The rule of thumb, scale up vertically first because it's simple. Then scale horizontally when you hit the limit, or when you can't afford a single point of failure.
+
+Horizontal scaling means adding more servers to handle growing demand. With multiple servers running, a load balancer is needed to distribute incoming traffic and workload across them. The load balancer sits between the clients and the servers, receiving every request first and routing it to an available server.
+
+## How Load Balancer Pick a Server?
+- Round robin
+Sends requests to the servers one by one in a fixed rotation
+- Least connections
+Send request to server which handling few request at the time
+- etc.
