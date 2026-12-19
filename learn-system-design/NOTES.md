@@ -167,3 +167,142 @@ Horizontal scaling means adding more servers to handle growing demand. With mult
 - **Keep app servers stateless** is one of the first rules of scaling.
 - Servers become **disposable**: you can add, kill, or restart one and no user feels it.
 - All important state lives in a separate store.
+
+# Data Modeling
+
+## What Is Data Modeling?
+
+- Deciding **what information to store**, breaking it into **organized pieces**, and figuring out **how those pieces connect**.
+- One of the most important steps in system design, because every database decision you make later depends on it.
+- A data model is **not** a database choice. We haven't picked Postgres or MongoDB. It only says *what* we store and *how the pieces connect*.
+- The same model can live in an SQL or a NoSQL database. That decision comes later.
+
+## Wrong First Question vs Right First Question
+
+- Most people start with: "Which database should I use, Postgres or MongoDB?" That's the wrong first question.
+- The right first question: **"What are people going to ask this app to do?"**
+- This means understanding the **access patterns** of your users.
+- **Access pattern**: a question your users will keep asking your app thousands of times a day.
+
+## Access Patterns of the Photo App
+
+1. Show me a user's profile
+2. Show me all photos uploaded by a user
+3. Show me my home feed
+4. Upload a photo
+5. Like a photo
+6. Comment on a photo
+7. Follow another user
+
+This list is basically the whole app written down as a set of questions. Once you have the questions, you can design the data that answers them.
+
+## The Five Pieces of Data
+
+### 1. Users
+- Created when Alan signs up: one user record.
+- Fields: `id`, `name`, `email`.
+
+### 2. Photos
+- Created when Alan uploads a photo: one photo record.
+- Fields: `id` (unique per photo), `posted_by` (who posted it), `caption`, `upload_time`, `image_link`.
+- **Important:** the actual image file does **not** go into this record. The record only keeps a small **link** pointing to where the file is stored.
+- Why the image is stored separately is covered in a later lesson.
+
+### 3. Likes
+- When Alan likes photo 42, we **don't copy** Alan's name or the photo anywhere.
+- We create a small record with just three things: `user_id` (Alan), `photo_id` (42), `time`.
+- It says: "Alan liked this photo at this time."
+- To count likes on photo 42, **count all like records that carry photo 42's ID**.
+
+### 4. Comments
+- Same as a like, plus one more field.
+- Fields: `user_id`, `photo_id`, `text` (e.g. "great shot"), `time`.
+- Same pattern: **two IDs to connect the pieces, plus the actual content**.
+
+### 5. Follows
+- A follow doesn't involve a photo. It connects **two users**.
+- Fields: `follower_id` (Alan), `followed_id` (Priya).
+- "Who does Alan follow?" → collect all follow records where `follower_id` = Alan's ID.
+
+## The Pattern
+
+- Every connection is just **a pair of IDs plus a little extra information**.
+- This is why every user and every photo gets an ID in the first place. **The IDs connect the whole data model together.**
+
+## The Data Model Diagram
+
+![The Data Model](data-model.png)
+
+> If the image doesn't load, here is the same diagram in Mermaid:
+
+```mermaid
+erDiagram
+    USERS ||--o{ PHOTOS : "posts (posted_by)"
+    USERS ||--o{ LIKES : "gives (user_id)"
+    PHOTOS ||--o{ LIKES : "receives (photo_id)"
+    USERS ||--o{ COMMENTS : "writes (user_id)"
+    PHOTOS ||--o{ COMMENTS : "has (photo_id)"
+    USERS ||--o{ FOLLOWS : "follower_id"
+    USERS ||--o{ FOLLOWS : "followed_id"
+
+    USERS {
+        int id PK
+        string name
+        string email
+    }
+    PHOTOS {
+        int id PK
+        int posted_by FK
+        string caption
+        datetime upload_time
+        string image_link
+    }
+    LIKES {
+        int user_id FK
+        int photo_id FK
+        datetime time
+    }
+    COMMENTS {
+        int user_id FK
+        int photo_id FK
+        string text
+        datetime time
+    }
+    FOLLOWS {
+        int follower_id FK
+        int followed_id FK
+    }
+```
+
+### Quick Reference
+
+| Table | Fields | Connects |
+|---|---|---|
+| **users** | `id`, `name`, `email` | n/a |
+| **photos** | `id`, `posted_by`, `caption`, `upload_time`, `image_link` | `posted_by` → users, `image_link` → file in storage |
+| **likes** | `user_id`, `photo_id`, `time` | user ↔ photo |
+| **comments** | `user_id`, `photo_id`, `text`, `time` | user ↔ photo |
+| **follows** | `follower_id`, `followed_id` | user ↔ user |
+
+## Why Start With Access Patterns?
+
+### Example: "Show me my home feed"
+Say Alan follows 200 people. To build his feed, the app has to:
+1. Find all 200 people Alan follows (**follows** data)
+2. Find the recent photos from each of them (**photos** data)
+3. **Sort** all those photos by time, newest first
+
+- One question touches follows, touches photos, and needs sorting.
+- Scrolling the feed is the **single most common thing users do** in the app.
+- You only discover this when you start from access patterns. If you had picked a database first, you'd have found out much later.
+
+### Access patterns also tell you how to organize the data
+- "Show me all photos uploaded by Alan" → photos must be easy to **look up by the user who posted them**.
+- "Show me my home feed" → photos must be easy to **sort by time**.
+- Each question directly points at how the data should be arranged.
+
+## Key Takeaway
+
+- Order to remember: **Questions first → Data shape second → Technology last.**
+- Our photo app stores **5 things**: users, photos, likes, comments, follows, chosen based on the handful of questions users actually ask.
+- Next question: should this data live in **SQL or NoSQL**? (next lesson)
