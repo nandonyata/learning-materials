@@ -839,3 +839,95 @@ We can't write to different databases, because then we don't know which value is
 - For a user's **own recent data**, read from the **primary** (strong consistency). Everyone else can read from replicas.
 - If the primary dies, **promote a replica (failover)**.
 - Replicas are **not backups**. Keep **real snapshots** stored away from the system.
+
+# Sharding
+
+## The Problem: Data Too Big for One Machine
+
+- With replicas, reads are now spread across three copies of the database.
+- But every replica holds **exactly the same data** as the primary. If the primary holds 1 TB, each replica also holds 1 TB.
+- Say we reach **50 million users**, with billions of photos, comments, and likes. Eventually the data **won't fit on one database machine**.
+- **Replicas can't save us here**, because each replica must hold the same full data as the primary.
+
+## The Solution: Sharding
+
+- Divide the database into **multiple parts**. This technique is called **sharding**.
+- Instead of one database holding everything, we **split the data across many databases**, and each holds only a **slice** of the data.
+- Each slice is called a **shard**. **One shard = one database machine.**
+- Example: spread 50 million users across **4 shards** (shard 0, 1, 2, 3).
+- No single database holds everything, but **together they hold everything**.
+- **Benefit:** when we run out of space, we simply **add one more shard (machine)**.
+
+## Replication vs Sharding
+
+| | Replication | Sharding |
+|---|---|---|
+| **What each machine holds** | The **same full data** | Only a **slice** of the data |
+| **Solves** | Read load, single point of failure | Data too big for one machine |
+
+## How Do We Know Which Shard Has the Data?
+
+- If Alan opens his profile, which shard holds his data?
+- We **can't search all four shards one by one**, since that defeats the purpose of splitting.
+- We need a **rule** that tells us which shard to look in.
+
+### Shard Key
+- Pick **one field** of the data to split on. This field is the **shard key**.
+- For the photo app, the natural shard key is the **user ID**, since every user has a unique ID.
+
+### The Simple Rule: Division (Modulo)
+- **Divide the user ID by the number of shards. The remainder is the shard number.**
+
+> **shard = user ID % number of shards**
+
+![Shard key: shard = user ID % shards](./assets/sharding/sharding-shard-key.png)
+
+| User | ID | Calculation | Shard |
+|---|---|---|---|
+| Alan | 10 | 10 % 4 = 2 | **Shard 2** |
+| Priya | 13 | 13 % 4 = 1 | **Shard 1** |
+
+- This rule is **fast**, and every server can compute it instantly.
+
+## Two Problems With Sharding
+
+### Problem 1: Hot Shard
+- By bad luck, **Messi, Ronaldo, and all the other celebrity accounts land on shard 2**.
+- Millions of users open those profiles every minute, so **shard 2 carries far more load** than the others.
+- **Fix:** pick a different shard key that **spreads users evenly** across all shards. A good shard key scatters Messi on shard 1, Ronaldo on shard 3, and so on, so no single shard is overburdened.
+
+### Problem 2: Adding a Shard Changes the Rule (Worse)
+- Our rule divides by the **number of shards**. We used 4 because we had 4 shards.
+- The app grows and we **add a fifth shard**. The rule changes from "divide by 4" to "divide by 5".
+
+| User | ID | With 4 shards | With 5 shards | Result |
+|---|---|---|---|---|
+| Alan | 10 | 10 % 4 = **2** | 10 % 5 = **0** | Rule says shard 0, but his data is still physically on shard 2 |
+| Priya | 13 | 13 % 4 = **1** | 13 % 5 = **3** | Rule says shard 3, but her data is still on shard 1 |
+
+*(Priya's row is worked out from the same rule, not from the lesson.)*
+
+- The remainder changes for **almost every user ID**, so **almost all the data has to physically move** to a different shard.
+- Imagine moving **billions of photos** between databases just because we added one machine. That's a nightmare.
+
+## The Fix: Consistent Hashing
+
+- The industry fix is **consistent hashing**.
+- It makes sure we **move the least amount of data** when we add more shards.
+- **The trick:** the rule **doesn't depend on the total number of shards**.
+- Each shard **owns a small range of user IDs**. When we add a fifth shard, the new shard takes over **only a small range from only one neighbor**.
+- Only those few users move, and **all other shards remain unaffected**.
+
+## When to Use Sharding
+
+- Sharding is the tool you use **when your database can't fit on one machine**.
+- Use it **as late as possible**: once you split the data across shards, **joining it back together is the hardest thing to undo**.
+- Some databases, like **MongoDB**, have **sharding built in**, so we don't have to implement it ourselves.
+
+## Key Takeaways
+
+- **Sharding** splits data across multiple databases (**shards**), each holding a slice. Add a shard when you run out of space.
+- A **shard key** (e.g. user ID) plus a rule (e.g. `user ID % number of shards`) tells you which shard holds the data.
+- **Hot shard:** one shard gets too much load. Fix it by choosing a shard key that spreads data evenly.
+- **Adding a shard breaks the simple modulo rule** and forces massive data movement. Fix it with **consistent hashing**.
+- Shard **as late as possible**.
