@@ -306,3 +306,158 @@ Say Alan follows 200 people. To build his feed, the app has to:
 - Order to remember: **Questions first → Data shape second → Technology last.**
 - Our photo app stores **5 things**: users, photos, likes, comments, follows, chosen based on the handful of questions users actually ask.
 - Next question: should this data live in **SQL or NoSQL**? (next lesson)
+
+# SQL vs NoSQL
+
+## The Core Question
+
+- After data modeling, the next question: should we store this data in **SQL** or **NoSQL**?
+- It boils down to one question: **is our data structured or unstructured?**
+  - Structured → **SQL**
+  - Unstructured → **NoSQL**
+
+## SQL Databases
+
+Data lives in **tables with a fixed shape**, like a spreadsheet with rows and columns.
+
+### 1. Structure
+- Every photo has exactly the same fields every time: `id`, `posted_by`, `caption`, `upload_time`, `image_link`.
+- So we can have one table (e.g. `photo_details`) for all photos.
+
+### 2. Relationships
+- SQL is built to **connect (join) tables** together.
+- Example: "find everyone Alan follows, then find their photos":
+  - The **follows** table gives everyone Alan follows.
+  - The **photos** table gives photos posted by those people.
+  - **Join** the two tables to answer it.
+- By connecting tables, you can answer a lot of similar questions easily.
+
+### 3. Transactions
+- A **transaction** groups multiple operations into **one unit**: either **all succeed or none happen**.
+- Example: Alan deletes a photo. We must delete:
+  - the photo record
+  - all like records for that photo
+  - all comment records for that photo
+- Grouped as one transaction, so data is **never left half finished**. You never want likes and comments stored for a photo that no longer exists.
+- Transactions fall under the **ACID** guarantees SQL provides. You'll hear "ACID" in every database conversation, but no need to go deep for now.
+
+### Examples
+- MySQL, PostgreSQL
+
+## NoSQL Databases
+
+Almost the opposite of SQL.
+
+- **No fixed tables.** The structure is loosened, so **each record can have a different shape**.
+- Example: storing user behavior (where users click in the app). Every user's behavior is different, which is a great fit for NoSQL.
+- Built to **spread across hundreds of machines** and answer things like "give me Alan's behavior" **very fast at enormous volume**.
+
+### What "Different Shapes" Looks Like
+
+*(These records are illustrative examples I made up, not from the lesson.)*
+
+**User behavior:** each user does different things, so each record has different fields.
+
+```json
+// Alan: browsed and liked
+{
+  "user": "alan",
+  "events": [
+    { "type": "click", "target": "profile", "time": "2:14 pm" },
+    { "type": "scroll", "depth": "80%" },
+    { "type": "like", "photo_id": 42 }
+  ]
+}
+
+// Priya: searched and shared, with different fields
+{
+  "user": "priya",
+  "device": "iPhone",
+  "events": [
+    { "type": "search", "query": "sunset", "results_clicked": 3 },
+    { "type": "share", "photo_id": 87, "channel": "whatsapp" }
+  ]
+}
+
+// Sam: only opened the app, nothing else
+{
+  "user": "sam",
+  "events": [
+    { "type": "app_open" }
+  ]
+}
+```
+
+**User preferences:** each user customizes different things, and these change often.
+
+```json
+// Alan
+{ "user": "alan", "theme": "dark", "language": "en",
+  "notifications": { "likes": true, "comments": false } }
+
+// Priya: has extra settings Alan doesn't have
+{ "user": "priya", "theme": "light", "language": "hi",
+  "notifications": { "likes": true, "follows": true },
+  "font_size": "large", "autoplay": false }
+
+// Sam: only changed one thing
+{ "user": "sam", "language": "es" }
+```
+
+**Compare with SQL:** a photo record always has the same fields (`id`, `posted_by`, `caption`, `upload_time`, `image_link`). In NoSQL, one record can have fields another doesn't, and you can add a new field (like `font_size`) without changing anything else.
+
+### Examples
+- MongoDB, DynamoDB, Elasticsearch
+
+## Comparison
+
+| | SQL | NoSQL |
+|---|---|---|
+| **Data shape** | Fixed tables (rows and columns) | Flexible, each record can differ |
+| **Best for** | Structured data | Unstructured data |
+| **Relationships** | Strong (joins) | Not the focus |
+| **Transactions (ACID)** | Yes | Not the main strength |
+| **Scaling** | Not its main strength | Built to spread across hundreds of machines |
+| **Examples** | MySQL, PostgreSQL | MongoDB, DynamoDB, Elasticsearch |
+
+## Our Photo App: Which One?
+
+- Our data is **structured**: all photos need the same fields (`id`, `posted_by`, `caption`, `upload_time`, `image_link`).
+- Our data is **full of relationships**: users, photos, likes, follows all need to connect to get useful information out.
+- This points straight at **SQL**.
+- **Decision:** SQL for the core of the app, and within the SQL family, **PostgreSQL**.
+
+## Real Systems Use Both
+
+- Even though we chose SQL, real systems often use **both**.
+- Example: **user preferences** (Alan's theme, notification settings, language, etc.):
+  - Each user's preferences have a **different shape**.
+  - They **change often**.
+  - So **NoSQL** works perfectly here.
+
+| Database | Used for |
+|---|---|
+| **SQL (Postgres)** | Structured data: users, photos, likes, comments, follows |
+| **NoSQL (e.g. MongoDB)** | Unstructured data: user preferences, user behavior |
+
+- App servers connect to **both**, and the application code decides which to ask based on the data it needs:
+  - Building a user's photo feed → query **Postgres (SQL)**
+  - Loading a user's preferences → query **MongoDB (NoSQL)**
+- It's just an **if condition** in your code, nothing magical.
+
+## Rule of Thumb
+
+- **If you're not sure which database to choose, start with SQL.**
+- SQL will take you further than most people expect.
+
+## Common Misconception
+
+- A database is **not special hardware**.
+- Postgres, MongoDB, or any other database is **just a program running on a regular server** with a CPU, RAM, and a disk.
+- You can run Postgres or MongoDB on your laptop right now.
+
+## Key Takeaway
+
+- Structured data with relationships → **SQL**. Unstructured, varied, huge-scale data → **NoSQL**.
+- Real apps often use **both**, each for the data it fits best.
+- Unsure? **Start with SQL.**
