@@ -231,7 +231,7 @@ This list is basically the whole app written down as a set of questions. Once yo
 
 ## The Data Model Diagram
 
-![The Data Model](data-model.png)
+![The Data Model](./assets/data-modeling/data-model.png)
 
 > If the image doesn't load, here is the same diagram in Mermaid:
 
@@ -461,3 +461,86 @@ Almost the opposite of SQL.
 - Structured data with relationships → **SQL**. Unstructured, varied, huge-scale data → **NoSQL**.
 - Real apps often use **both**, each for the data it fits best.
 - Unsure? **Start with SQL.**
+
+# Database Indexing
+
+## The Problem: Queries Get Slow as You Grow
+
+- With 10,000 users everything was fine. Entering the **million-user zone**, some queries start getting slow.
+- Example: the home feed used to load in **200 ms**, now it takes **500 ms**.
+- This is a real problem you will face in **every system you design**: when the user base grows, some queries get slow.
+
+### Why It Happens: Full Table Scan
+- Query: "show all photos uploaded by Alan".
+- The database goes to the `photo_details` table and checks **every row one by one**: "Was this uploaded by Alan? No. This one? No..."
+- As users grow, the number of rows keeps growing, and we can't scan all rows every time. This is not efficient.
+
+![Full table scan: WHERE posted_by = alan](./assets/database-indexing/indexing-1-full-scan.png)
+
+*The database has to walk through 1 million+ rows just to find Alan's photos (rows 822 and 15k, and so on).*
+
+## The Solution: Indexing
+
+- **Indexing makes queries faster.**
+- **Analogy:** the index at the back of a book. For each keyword it tells you which pages it appears on (e.g. "mitochondria" → page 1, 100, 125).
+- Same idea in a database: **create an index on a column**.
+
+### How It Works
+- Create an index on the `posted_by` column of `photo_details`.
+- The index now knows Alan's photos are in rows **822, 15k, and 100k**.
+- Every time, the database uses the index to **jump straight to those rows**. This is how we **fast-track** the query.
+
+![Index: the fast track](./assets/database-indexing/indexing-2-fast-track.png)
+
+| index on `posted_by` | rows |
+|---|---|
+| alan | 822 · 15k · 100k |
+| maya | 823 |
+| priya | 37 |
+
+### What Happens When a Query Runs
+1. The query hits the **index first**.
+2. The index points to the **exact rows**.
+3. The query **picks up those rows directly**.
+4. The database **never touches the rest of the table**.
+
+- The index lives **inside your database** itself.
+
+## So Why Not Index Everything?
+
+- Creating and **maintaining** an index is also a big task.
+- Whenever a new row is written (e.g. a new user or a new photo), the index has to be **updated** so it knows where to find that new data.
+- **Every new write to the table means extra work to keep every index updated.**
+- Lots of indexes = lots of extra work on every write.
+
+![Why not index everything? Every index must be rewritten](./assets/database-indexing/indexing-3-why-not-index-everything.png)
+
+*A new photo from Zoe (row 1M) is added. The `posted_by` index must be rewritten, and so must the `upload_time` and `caption` indexes. Every index must be rewritten.*
+
+**Trade-off:** indexes make **reads faster** but make **writes slower**.
+
+## Which Columns Should the Photo App Index?
+
+| Column | Why |
+|---|---|
+| `posted_by` | Look up any user's photos quickly |
+| `upload_time` | Quickly look up or sort photos by date |
+
+## Golden Rule
+
+- **Do NOT guess which column to index.**
+- First, **identify your slow queries**: which ones are actually getting slow?
+- Then index the **relevant columns** to make those queries faster.
+
+## How Many Indexes?
+
+- There is **no hard rule**.
+- In general, most tables have about **3 to 5 indexes**.
+- **Start with zero indexes**, see which queries are slow, then add indexes.
+
+## Key Takeaway
+
+- Without an index: the database scans **every row** (slow at scale).
+- With an index: the database **jumps straight to the matching rows** (fast).
+- Indexes cost **extra work on every write**, so don't index everything.
+- Find slow queries first, then index only the columns they need.
