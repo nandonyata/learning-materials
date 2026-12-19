@@ -544,3 +544,96 @@ Almost the opposite of SQL.
 - With an index: the database **jumps straight to the matching rows** (fast).
 - Indexes cost **extra work on every write**, so don't index everything.
 - Find slow queries first, then index only the columns they need.
+
+# Caching
+
+## The Problem: The Same Item, Again and Again
+
+- The last lesson sped up queries with an **index**. Now consider a different scenario: fetching the **same item repeatedly** from the database.
+- Example: a public figure like Lionel Messi or Cristiano Ronaldo, followed by **millions of people**.
+- When they post a photo, millions of people suddenly want to see **that same photo**.
+- The database ends up answering **millions of identical queries** for the same photo.
+- It doesn't make sense to fetch the same photo from the database so many times.
+
+![The same photo, again and again](./assets/caching/caching-1-same-photo-again-and-again.png)
+
+*Millions of followers all send `GET /photo/4132` through the app to the database. All identical!*
+
+## The Solution: Add a Cache
+
+- A **cache** is a small, **blazing fast store of popular items** that can respond to queries very quickly.
+- It sits **in front of the database**, so popular queries are answered **without hitting the database**.
+- **Speed reference:**
+
+| Read from | Time |
+|---|---|
+| Cache | **under 1 ms** |
+| Database | **20 to 30 ms** |
+
+## How a Cache Works (Example with Redis)
+
+**Redis** is the example cache used here. A request comes in for the trending photo:
+
+1. The app first checks Redis: "Do you already have this?"
+2. Two outcomes:
+
+### Cache Hit
+- Redis **has** the item.
+- The app takes the photo record from Redis and replies to the user.
+- **The database never even knows about the request.**
+
+### Cache Miss
+- Redis **doesn't have** the item.
+- The app goes to the **database** to fetch it.
+- The app **writes the result into the cache**, then returns it to the user.
+- Next time any other user asks for this photo, it comes **straight from the cache**.
+- So **only the first person** who asks goes through the full database cycle.
+
+![How the cache works: cache miss](./assets/caching/caching-2-how-the-cache-works.png)
+
+*Cache miss: the app asks Redis, Redis doesn't have it, so it is fetched from the DB, then cached.*
+
+## What Goes in the Cache?
+
+For the photo app:
+- **The photo record everyone is asking for right now** (e.g. Messi's new post), plus the **metadata of whatever else is trending**.
+- **Popular profile cards**: username, display picture, bio, etc. Millions of people open Messi's profile every day, and the profile itself barely changes, so it can be cached.
+
+![What goes in the cache?](./assets/caching/caching-3-what-goes-in-the-cache.png)
+
+### Properties of a Good Cache Entry
+- **Small**
+- **Read constantly**
+- **Changes rarely**
+
+## Closing the Loop: Login Sessions and Redis
+
+- In the earlier lesson (stateless vs stateful), login sessions had to live in a **shared store** that every app server can access.
+- That shared store is very often **this same Redis**.
+- Login sessions are **tiny, read on every single request, and need to be fast**, which is exactly what a cache is good at.
+- So Redis does **two jobs**: **caching hot data** and **holding login sessions**.
+
+## The Hard Part: Two Copies of the Same Data
+
+- Adding a cache means the **same data now lives in two places**: Redis and the database.
+- The moment you have two copies, you must ask: **what happens when one changes and the other doesn't?**
+- **Example:**
+  - A photo record is in the cache.
+  - The user **deletes the photo from the database**.
+  - Users can **still access the photo from the cache**, even though the uploader deleted it.
+- The system becomes **inconsistent**, so we have to be very careful.
+
+![The hard part: two copies](./assets/caching/caching-4-two-copies.png)
+
+*The photo is deleted from the database but is still served from the cache.*
+
+## The Trade-off
+
+- **You get enormous speed**, but you now have to make sure the **cache stays in sync with the database**.
+
+## Key Takeaway
+
+- A cache is a small, very fast store for **popular data**, placed in front of the database.
+- **Cache hit** → answered from the cache, the DB is untouched. **Cache miss** → go to the DB, then save the result in the cache.
+- Cache items that are **small, read constantly, and rarely changing** (trending photos, popular profile cards, login sessions).
+- Cost: **two copies of data** means you must keep them in sync, or users may see stale or deleted data.
