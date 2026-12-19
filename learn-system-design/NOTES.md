@@ -736,3 +736,106 @@ For the photo app:
 - Pick based on **how stale the data is allowed to be**.
 - **The worst bugs aren't when the cache is empty. The worst bugs are when the cache is confidently showing wrong data.**
 - Old joke: there are only two hard things in computer science, and one of them is **cache invalidation**.
+
+# Replication
+
+## The Problem
+
+- A cache only keeps **hot or famous data**. Most data is not in the cache, so many queries still hit the database.
+- The photo app is **read heavy**: users read hundreds of photos. So the database still does a lot of work.
+- We only have **one database**. If it goes down, **we lose all our data**. This is a **single point of failure**.
+
+## The Solution: Add Replicas
+
+- To avoid the single point of failure, add **replicas** (copies) of the database.
+- Industry standard: **two replicas**. In total, **three copies**: **1 primary + 2 replicas**.
+- **Cost goes up**, because we now pay for three databases instead of one.
+- Since we're paying for three, **use all three**: distribute the **read queries** across all of them, so the load on the primary drops significantly.
+- Which database answers a given query? Add a **load balancer** in front of the databases to balance the read load.
+
+## Reads vs Writes
+
+> **Reads → all three databases. Writes → primary only.**
+
+![Reads go to all three, writes go to the primary only](./assets/replication/replication-reads-all-writes-primary.png)
+
+### Why Writes Go to the Primary Only
+We can't write to different databases, because then we don't know which value is true.
+
+**Example:** the primary and replica 1 both have `X = 7`.
+1. Update: `X = 9`, written to the **primary**.
+2. Another write at the same time: `X = 13`, written to the **replica**.
+3. Now the primary has `X = 9` and the replica has `X = 13`.
+4. We are confused which one is correct.
+
+- So we **only write in one place: the primary database**.
+
+## How Replicas Stay in Sync
+
+- Copies of the same data are very hard to keep in sync.
+- All writes go to the primary. The replicas keep an **open connection** to the primary and **stream the data** from it, which keeps them up to date.
+
+### Replication Lag
+- Replicas copy from the primary, so they are **always slightly behind** it. This delay is called **replication lag**.
+- It usually takes a **few milliseconds** for the latest data to reach the replica.
+
+### Eventual Consistency
+- The primary and replicas are **not consistent at this moment**, but they **will become consistent eventually**.
+- This is called **eventual consistency**: the replica doesn't have the newest write yet, but it will.
+
+## The Bug Replication Lag Creates
+
+1. Alan uploads a new photo. The write goes to the **primary**.
+2. Half a second later, Alan **refreshes his profile** (a read).
+3. The read is sent to **replica 2**, which **hasn't received the new photo yet**.
+4. Alan's own profile shows **no photo** for a short while.
+
+- **The data was never lost.** The photo was safe in the primary the whole time. The replica was just slightly behind.
+
+### The Fix
+- When a user reads **their own recent data**, send that read to the **primary**, because it surely has the latest data.
+- Alan's own profile reads from the primary, so he **always sees his own photo immediately**.
+- When **other users** open Alan's profile, their reads can go to the **replicas**. If they see the new photo half a second late, it hurts no one.
+
+## Strong vs Eventual Consistency
+
+| | Strong consistency | Eventual consistency |
+|---|---|---|
+| **Meaning** | Every read is **guaranteed to return the latest data** | Replicas may be slightly behind, but catch up eventually |
+| **How** | Read from the **primary** (it always has the latest data) | Read from **replicas** |
+| **Cost** | Adds load back on the primary, the load we were trying to reduce | Cheap, spreads load |
+
+- So we **don't make everything strongly consistent**.
+- Most of a photo app is perfectly fine with **eventual consistency**.
+- **Deciding which part of the app needs which consistency is a real skill in system design.**
+
+## Failover
+
+- What if the **primary dies**? The app does **not** go down.
+- We **promote one of the replicas to become the new primary**.
+- This promotion is called **failover**.
+
+## Benefits of Replication
+
+1. **Replicas take the read load**, reducing the burden on the primary.
+2. **Replicas save the app when the primary dies** (failover).
+
+## Dangerous Misunderstanding: Replicas Are NOT Backups
+
+- Say someone on the team runs a **wrong delete query** on the primary and wipes **1 million photo records**.
+- Replicas **blindly copy everything from the primary, including mistakes**.
+- Within milliseconds, the delete reaches both replicas, and **all three copies are empty**.
+- **Replication does not save your data if you make a mistake and delete it.**
+
+### Why You Also Need Real Backups
+- A **backup** is a **snapshot of the database**, kept **away from the system**.
+- If someone wipes the data on Tuesday, you can **restore Monday night's backup**.
+
+## Key Takeaways
+
+- One database is a **single point of failure**, so add **2 replicas** (3 copies total).
+- **Reads** are spread across all copies via a load balancer. **Writes** go to the **primary only**.
+- Replicas lag slightly behind the primary (**replication lag**), giving **eventual consistency**.
+- For a user's **own recent data**, read from the **primary** (strong consistency). Everyone else can read from replicas.
+- If the primary dies, **promote a replica (failover)**.
+- Replicas are **not backups**. Keep **real snapshots** stored away from the system.
