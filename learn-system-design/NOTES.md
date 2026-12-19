@@ -2,6 +2,113 @@
 
 sc: https://www.youtube.com/watch?v=SE2KF-vxvS0
 
+# High-Level Design (HLD) vs Low-Level Design (LLD)
+
+In system design, two terms come up again and again: **HLD** (High-Level Design) and **LLD** (Low-Level Design). We'll use a photo app (like Instagram) to see the difference.
+
+---
+
+## High-Level Design (HLD)
+
+**The zoomed-out view: the big pieces of the system.**
+
+HLD covers the major components and how a request moves between them:
+
+- App servers
+- Database
+- Cache
+- Queue
+- CDN
+
+### Diagram overview
+
+![High-level design: photo app, app servers, database, cache, queue, and CDN](./assets/hld-lld/hld-diagram.png)
+
+*Slide: "High-level design, the zoomed-out view, the big pieces."*
+
+**Reading the diagram:**
+
+- Our photo app sends requests to the **app servers**.
+- App servers talk to the **database**, the **cache**, and the **queue**.
+- The **CDN** serves content straight back to the app.
+
+### What HLD answers
+
+- Where does a user request go?
+- Where is the data stored?
+- What happens when traffic grows?
+- What will break first, and how do we fix that component?
+
+When someone says **"Design Instagram"**, they usually want HLD. They don't care about function names inside a component. They want the big blueprint.
+
+---
+
+## Low-Level Design (LLD)
+
+**Zoom into ONE feature, for example the Like button.**
+
+![Low-level design: tapping the heart on the photo app and the likeService.ts code behind it](./assets/hld-lld/lld-like-button.png)
+
+*Slide: "Low-level design, zoom into ONE feature, the Like button." Tap ♥ to like.*
+
+### What LLD answers
+
+- What happens when a user taps like?
+- Which function handles it?
+- How do we check if the user already liked the photo?
+- How do we save the like in the database?
+- How do we update the like count without counting the same user twice?
+
+### Example: `likeService.ts` (from the slide)
+
+```ts
+import { db, cache } from "./store";
+
+function handleLike(userId, photoId) {
+  if (hasLiked(userId, photoId)) return;
+  saveLike(userId, photoId);
+  bumpCount(photoId);
+}
+
+function hasLiked(userId, photoId) {
+  return db.likes.exists({ userId, photoId });
+}
+
+function saveLike(userId, photoId) {
+  db.likes.insert({ userId, photoId, ts: now() });
+}
+
+function bumpCount(photoId) {
+  // distinct users → never double-count
+  const c = db.likes.countDistinct(photoId, "userId");
+  cache.set("likes:" + photoId, c);
+}
+```
+
+**Flow:** check if already liked → save the like → update the count (distinct users only, so no double-counting).
+
+---
+
+## Interview Questions
+
+| Question | Type |
+|---|---|
+| Design Instagram | HLD |
+| Design the like feature on Instagram | LLD |
+| Design an in-memory cache | LLD |
+
+For LLD, the interviewer wants to see how you organize **code, objects, and data structures**.
+
+---
+
+## Focus of This Course
+
+We will **not** write code inside individual boxes. We will focus on:
+
+- High-level design
+- How components talk to each other
+- What each design choice costs us
+
 # Ask 2 Questions Before You Design
 
 1. **What should it do? (Functional)**
