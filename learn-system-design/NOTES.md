@@ -50,6 +50,7 @@ When someone says **"Design Instagram"**, they usually want HLD. They don't care
 ![Low-level design: tapping the heart on the photo app and the likeService.ts code behind it](./assets/hld-lld/lld-like-button.png)
 
 *Slide: "Low-level design, zoom into ONE feature, the Like button." Tap ♥ to like.*
+**Flow:** check if already liked → save the like → update the count (distinct users only, so no double-counting).
 
 ### What LLD answers
 
@@ -58,34 +59,6 @@ When someone says **"Design Instagram"**, they usually want HLD. They don't care
 - How do we check if the user already liked the photo?
 - How do we save the like in the database?
 - How do we update the like count without counting the same user twice?
-
-### Example: `likeService.ts` (from the slide)
-
-```ts
-import { db, cache } from "./store";
-
-function handleLike(userId, photoId) {
-  if (hasLiked(userId, photoId)) return;
-  saveLike(userId, photoId);
-  bumpCount(photoId);
-}
-
-function hasLiked(userId, photoId) {
-  return db.likes.exists({ userId, photoId });
-}
-
-function saveLike(userId, photoId) {
-  db.likes.insert({ userId, photoId, ts: now() });
-}
-
-function bumpCount(photoId) {
-  // distinct users → never double-count
-  const c = db.likes.countDistinct(photoId, "userId");
-  cache.set("likes:" + photoId, c);
-}
-```
-
-**Flow:** check if already liked → save the like → update the count (distinct users only, so no double-counting).
 
 ---
 
@@ -108,6 +81,33 @@ We will **not** write code inside individual boxes. We will focus on:
 - High-level design
 - How components talk to each other
 - What each design choice costs us
+
+# Interview Byte 1 - Answer at the Right Altitude
+
+## Say your altitude out loud
+
+When an interviewer says "Design Instagram", always state which level you'll answer at. For example:
+
+> "I'll stay at the high level. I'll mention components, data flow, and trade-offs, and we can zoom in to any one component later if you want."
+
+That one sentence shows you know the difference between high-level and low-level design. Most candidates skip it and just start going deep.
+
+---
+
+## Match the question
+
+| If the question is... | Talk about... | Skip... |
+|---|---|---|
+| **HLD** (e.g. "Design Instagram") | Components, data flow, trade-offs | Function names and code inside boxes |
+| **LLD** (e.g. "Design an in-memory cache") | Classes, objects, and data structures | Servers and load balancers |
+
+---
+
+## The common mistake: wrong altitude
+
+- Don't start with load balancers when they asked for a class design or function names.
+- Interviewers say a **mismatched altitude** is one of the most common ways candidates lose the interview.
+- An interviewer rarely stops you. They'll let you spend 20 minutes at the wrong height.
 
 # Ask 2 Questions Before You Design
 
@@ -164,6 +164,51 @@ Faster system usually costs more money. App that never goes down needs extra mac
 
   The right design isn't the one with the most components. The right design is the one that meets the first four answers for the least money.
 
+# Interview Byte 2 - The First Five Minutes of a Design Interview
+
+The first five minutes aren't about design at all.
+
+When the question lands (for example, "design a photo sharing app"), the interviewer is watching one thing: **do you start drawing, or do you ask follow-up questions?**
+
+---
+
+## Ask Before You Build
+
+Strong candidates ask about requirements first, because the interviewer's requirements might be different from what you're thinking.
+
+Questions to ask:
+
+- How many users are we designing for?
+- Read heavy or write heavy?
+- What can we never lose?
+- How fast must it feel?
+- *(and so on)*
+
+Basically: **what must this app do?** Settle the requirements before you build anything.
+
+---
+
+## Use the Answers as Your Pillars
+
+The answers the interviewer gives are your **pillars**. Every time you add a component later, justify it with one of those answers.
+
+**Example:**
+
+> "I'm adding a cache because we said reads dominate."
+
+That's the sentence interviewers remember, and it leaves a good impression.
+
+---
+
+## Quick Recap
+
+| Step | What to do |
+|---|---|
+| 1. Pause | Don't start drawing right away |
+| 2. Ask | Clarify users, read/write balance, what can't be lost, speed |
+| 3. Anchor | Treat the answers as your pillars |
+| 4. Justify | Tie every new component back to a pillar |
+
 # Monolith or Microservices
 Your photo app's requirements are clearly defined. Now we have one important decision to make about the app. Should the app be monolith or microservices?
 
@@ -217,6 +262,58 @@ Horizontal scaling means adding more servers to handle growing demand. With mult
   Send request to server which handling few request at the time
 
 - **etc.**
+
+# Interview Byte 3 - Warm-Up Question: "Your App Is Slow. Why Not Just Buy a Bigger Server?"
+
+Interviewers love this question. They want to know one thing: **do you understand the trade-offs of each approach?**
+
+---
+
+## The Answer That Works
+
+### Step 1: Start with vertical scaling
+
+Go with a bigger server first because:
+
+- It's **simple**.
+- It **buys you time**.
+- It needs **zero code changes**.
+
+### Step 2: Explain its limits
+
+- Vertical scaling has a **hard ceiling**.
+- One server is a **single point of failure**.
+
+### Step 3: Move to horizontal scaling
+
+Because of those limits, you go for horizontal scaling (adding more servers).
+
+---
+
+## Give Specifics
+
+Interviewers also care that your answers come with specifics. Use concrete examples:
+
+| Situation | Best fit |
+|---|---|
+| 50-user internal tool | Vertical scaling |
+| Consumer app heading for a million users | Horizontal scaling |
+
+---
+
+## In Practice
+
+In most cases, you end up using **both** scaling strategies.
+
+---
+
+## Quick Comparison
+
+| | Vertical (bigger server) | Horizontal (more servers) |
+|---|---|---|
+| Simplicity | Simple, no code changes | More complex |
+| Ceiling | Hard ceiling | Scales further |
+| Failure risk | Single point of failure | Spreads the risk |
 
 # Stateless vs Stateful
 
@@ -274,6 +371,52 @@ Horizontal scaling means adding more servers to handle growing demand. With mult
 - **Keep app servers stateless** is one of the first rules of scaling.
 - Servers become **disposable**: you can add, kill, or restart one and no user feels it.
 - All important state lives in a separate store.
+
+# Interview Byte 4 - Question: "Users Are Randomly Getting Logged Out After Scaling"
+
+A favorite way for interviewers to test whether you really understand horizontal scaling.
+
+> **The scenario:** You scaled from 2 servers to 5 servers, and now users are getting randomly logged out. What could have happened?
+
+---
+
+## How to Answer
+
+### Step 1: State the cause first
+
+Login sessions are stored in **each server's local memory**.
+
+**Example:**
+
+1. User A logs in and the session is stored on **Server A**.
+2. User A's next request goes to **Server B**.
+3. Server B doesn't recognize the session, so the user is **logged out**.
+
+### Step 2: Give the fix
+
+Move the sessions to a **shared store** that all servers can access.
+
+This keeps the app servers **stateless**.
+
+---
+
+## Bonus Points: Mention Sticky Sessions Yourself
+
+Bring up sticky sessions **before the interviewer does**.
+
+> "We could assign each user to one server, but that won't spread the load evenly, since users are now tied to a specific server."
+
+**Why it helps:** If you name the wrong answer yourself and explain why it's wrong, it makes a positive impression.
+
+---
+
+## Quick Recap
+
+| Part | What to say |
+|---|---|
+| Cause | Sessions live in each server's local memory |
+| Fix | Move sessions to a shared store, keeping servers stateless |
+| Bonus | Mention sticky sessions, and explain why they spread load unevenly |
 
 # Data Modeling
 
@@ -569,6 +712,56 @@ Almost the opposite of SQL.
 - Real apps often use **both**, each for the data it fits best.
 - Unsure? **Start with SQL.**
 
+# Interview Byte 5 - Question: "SQL or NoSQL?"
+
+This question comes up in almost every design interview. The interviewer asks you to choose between SQL and NoSQL and explain why.
+
+**The "why" is the most important piece.** What earns points is deriving your choice from your **access patterns**.
+
+---
+
+## A Strong Answer
+
+> "My data is relational in nature. Users, photos, and follows are connected with each other. To display the home feed, I need to connect these data points together, which means I will do joins. Therefore, it makes sense to use SQL."
+>
+> "If I later add a high-volume piece with no relationships, like analytics events, that piece can go to NoSQL."
+
+### What these few sentences cover
+
+- The **structure** of the data
+- **Joins**
+- **Guarantees**
+- The fact that **real systems use both**
+
+---
+
+## What NOT to Say
+
+Don't say things like:
+
+> "I will choose NoSQL because it scales."
+
+The interviewer will ask what exactly stops SQL from handling your workload, and a vague answer won't hold up.
+
+---
+
+## Remember ACID
+
+Remember the word **ACID** before you walk into the interview.
+
+ACID means: **either we write the full transaction, or we write nothing at all.**
+
+---
+
+## Quick Recap
+
+| Do | Don't |
+|---|---|
+| Derive the choice from access patterns | Pick NoSQL "because it scales" |
+| Point out that the data is relational (users, photos, follows) | Skip the reasoning |
+| Mention joins for the home feed | Ignore guarantees like ACID |
+| Say NoSQL can handle high-volume, relationship-free data (e.g. analytics events) | Treat it as SQL *or* NoSQL only |
+
 # Database Indexing
 
 ## The Problem: Queries Get Slow as You Grow
@@ -843,6 +1036,62 @@ For the photo app:
 - Pick based on **how stale the data is allowed to be**.
 - **The worst bugs aren't when the cache is empty. The worst bugs are when the cache is confidently showing wrong data.**
 - Old joke: there are only two hard things in computer science, and one of them is **cache invalidation**.
+
+# Interview Byte 6 - Follow-Up Interview Questions
+
+Caching gets you follow-up questions in almost every interview. Here are the ones to expect.
+
+---
+
+## Question 1: "The cache is full. What will you delete?"
+
+**Common answer: LRU (Least Recently Used).**
+
+Remove the items nobody has accessed for the longest time.
+
+---
+
+## Question 2: "A hot entry expires and 10,000 requests miss the cache at the same moment. What happens?"
+
+This is a **cache stampede** (from the lecture). Use that term in the interview.
+
+### Defenses
+
+Give one defense first:
+
+- Allow **one request to rebuild** the entry while the others **wait**, or briefly receive the **old value**.
+
+Other options:
+
+- **Refresh hot entries before they expire.**
+- **Add randomness to TTLs**, so many different entries don't expire at the same time.
+
+---
+
+## Question 3: "How do you keep the cache and the database in sync?"
+
+We already have this answer:
+
+| Situation | Approach |
+|---|---|
+| Old data is tolerable | Use **TTLs** |
+| You can't afford to show old data | Use **active invalidation** |
+
+---
+
+## Bonus Signal
+
+Candidates who **bring up the stampede before the interviewer asks** send a strong, higher signal. It shows you thought about the **failure**, not just the **feature**.
+
+---
+
+## Quick Recap
+
+| Question | Answer |
+|---|---|
+| Cache is full, what do you delete? | LRU, the least recently used items |
+| Hot entry expires and many requests miss? | Cache stampede; let one request rebuild while others wait or get the old value; refresh early; randomize TTLs |
+| Cache and database out of sync? | TTLs where stale data is fine; active invalidation where it isn't |
 
 # Replication
 
