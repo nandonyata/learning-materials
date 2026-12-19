@@ -637,3 +637,102 @@ For the photo app:
 - **Cache hit** → answered from the cache, the DB is untouched. **Cache miss** → go to the DB, then save the result in the cache.
 - Cache items that are **small, read constantly, and rarely changing** (trending photos, popular profile cards, login sessions).
 - Cost: **two copies of data** means you must keep them in sync, or users may see stale or deleted data.
+
+# Cache Invalidation
+
+## The Problem: Two Copies Can Drift Apart
+
+- The cache gives faster replies and reduces load on the database.
+- But the **database has your data and the cache has a copy of it**. Sooner or later the two copies can become **inconsistent**.
+- **Example:** Messi edits his bio.
+  - The write goes to the database, so the bio is updated there.
+  - The cache still holds the **old bio** and keeps serving it to everyone who visits the profile.
+  - The database has the right data, but users see old data.
+
+![The cache holds a copy of your data](./assets/cache-invalidation/cache-invalidation-1-cache-holds-a-copy.png)
+
+*Cache has the old bio, database has the new bio, so another visitor sees the old bio.*
+
+**How do we keep the cache consistent with the database?** There are two tools.
+
+---
+
+## Tool 1: TTL (Time To Live)
+
+- When you write something into the cache, you give it an **expiry time**: "this is good for 60 seconds."
+- After 60 seconds, Redis **throws it out automatically**.
+- The next request **misses the cache**, goes to the database, pulls a **fresh copy**, and the cache is updated with the new data.
+
+![Tool 1: TTL, time to live](./assets/cache-invalidation/cache-invalidation-2-ttl.png)
+
+*The lazy fix: it waits for the entry to expire. Until then, Alan still sees the old bio.*
+
+### Why It's Called "The Lazy Fix"
+- It just **waits for the data to expire**, then fetches the new data. ("Lazy" is not an insult.)
+- Users might see the **old value for up to 60 seconds**.
+- **Fine for:** data like a follower count, where nobody cares.
+- **Not fine for:** data that must be correct the instant it changes in the database. 60 seconds is a long time there.
+
+### TTL's Own Problem: Cache Stampede
+- When a **really popular entry expires**, many users are requesting it at that moment, so **all of them get a cache miss at once**.
+- Example: the trending photo's 60 seconds run out and it's deleted from the cache. Suddenly **1,000 requests** miss the cache and hit the database with the **identical query at once**.
+- This pile-up of queries on the database is called a **cache stampede**.
+
+![Cache stampede](./assets/cache-invalidation/cache-invalidation-3-cache-stampede.png)
+
+*Everyone requests the photo, the cache has nothing (cache miss), and all the requests slam the database.*
+
+### Defense: Stagger the TTLs
+- Don't give every cache entry the **same expiry**.
+- Example: Messi's photo and Ronaldo's photo are both in the cache. Make sure they **don't expire at the same time**.
+- **Stagger** the TTLs slightly: one expires after 60 seconds, the other after **61 seconds**, so hot entries don't die together.
+
+---
+
+## Tool 2: Active Invalidation
+
+- When the data changes in the database, you **reach into the cache and deal with the old copy**.
+- Example: a user edits their bio.
+  1. The app **writes the new bio to the database**.
+  2. At the same time, it **deletes the old bio from the cache**.
+  3. The next request **misses the cache** (because we deleted it), goes to the database, and the cache gets the **new entry**.
+- **We don't wait for expiry.** The moment the data changes, the old copy is deleted.
+
+![Tool 2: active invalidation](./assets/cache-invalidation/cache-invalidation-4-active-invalidation.png)
+
+*When data changes, delete the old copy from the cache. Cache and database both end up with the new bio.*
+
+### The Catch
+- It sounds better, but it's **more work**: every time you write new data, you must **remember to invalidate the cache**.
+
+---
+
+## TTL vs Invalidation: Which One?
+
+- **There is no correct answer.**
+- Decide based on **how much old data you can tolerate**, which you already answered when thinking about the app's requirements.
+
+| Data | Tolerance for old data | Choice |
+|---|---|---|
+| Trending feed | A few seconds old is fine | **Short TTL**, move on |
+| User's privacy setting (public or private photos) | **None, not even a second**, since old data could show private photos to the wrong people | **Cache invalidation** |
+
+## Industry Default Benchmarks
+
+| Data | Approach |
+|---|---|
+| Home feed | **30-second TTL** |
+| Profile card | **A few minutes TTL** (profiles change rarely) |
+| Trending list | **60-second TTL** |
+| Anything **security-related** (privacy settings, permissions) | **No TTL at all, only active invalidation** |
+
+- You'll tune these later, but these defaults are acceptable in the industry.
+
+## Key Takeaways
+
+- Adding a cache creates a new problem: the cache can hold **stale data**.
+- **TTL**: simple and lazy, with data expiring on a timer. Watch out for **cache stampede**, and **stagger TTLs** to avoid it.
+- **Active invalidation**: delete the cache entry when the data changes. More accurate, but more work on every write.
+- Pick based on **how stale the data is allowed to be**.
+- **The worst bugs aren't when the cache is empty. The worst bugs are when the cache is confidently showing wrong data.**
+- Old joke: there are only two hard things in computer science, and one of them is **cache invalidation**.
