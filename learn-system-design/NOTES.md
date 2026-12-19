@@ -110,3 +110,60 @@ Horizontal scaling means adding more servers to handle growing demand. With mult
   Send request to server which handling few request at the time
 
 - **etc.**
+
+# Stateless vs Stateful
+
+## The Problem
+
+- Photo app runs on 10 servers behind a load balancer, and users start getting logged out (no code changed).
+- Alan logs in, the request goes to **Server 1**, and it creates a login session (a small "note" saying Alan is authenticated).
+- Server 1 saves this session **in its own memory**.
+- Alan's next request is routed to **Server 5**, which has no session for him, so it asks him to log in again.
+- **Why it happens:** on one server, local memory works fine because every request hits the same machine. Once a load balancer spreads users across servers, user data spreads too, and each server remembers different users.
+- This is the single biggest thing that breaks when going from one server to many.
+
+## Definitions
+
+- **Stateful**: the server keeps memory of previous requests, in its own memory or on its own local disk.
+- **Stateless**: the server keeps nothing important in its own memory. It handles the request, sends the answer, and forgets everything.
+
+## The Fix: Make Servers Stateless
+
+- Move the state out of individual servers into **one fast shared store** that every server can access.
+- Alan logs in on Server 1, which writes the session to the shared store.
+- His next request hits Server 5, which checks the same store, finds the session, and keeps him logged in.
+
+## Alternative: Sticky Sessions
+
+- Tell the load balancer to always send a user to the same server (Alan → Server 1).
+- **Downsides** (it brings back the problem you're escaping):
+  - If Server 1 dies, Alan loses his session anyway.
+  - The load balancer can't spread traffic evenly, because users are pinned to specific servers.
+
+## How to Spot Stateful Data
+
+- Ask: **"If this server vanished right now, would any user lose something?"**
+- If yes, that data makes the server stateful. It doesn't belong on the server, so move it to a shared store and let the server be disposable.
+- Login sessions aren't the only thing that can cause this.
+
+## Common Misconception
+
+- Storing photos in a database or cloud storage does **not** make your app stateful, because that data lives outside the server.
+- The question is never "does my app store data?" (every real app does). The question is **where that data lives**.
+
+## Examples: Photo App Tasks
+
+| Task | Type | Why |
+|---|---|---|
+| Upload photo | Stateless | Request carries the photo, the server writes it to external storage and forgets it |
+| Download photo | Stateless | Request carries everything needed |
+| Apply filter | Stateless | Same |
+| Search photos | Stateless | Same |
+| Fetch photo details | Stateless | Same |
+| **Log in** | **Stateful** | Needs memory, server must remember the user is logged in, so store it in the **shared store**, not on any one server |
+
+## Key Takeaway
+
+- **Keep app servers stateless** is one of the first rules of scaling.
+- Servers become **disposable**: you can add, kill, or restart one and no user feels it.
+- All important state lives in a separate store.
