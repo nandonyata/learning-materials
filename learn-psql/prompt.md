@@ -10,7 +10,6 @@
 - Already covered: skip it.
 - New detail on an existing topic: add only that part to the existing file, in the right section.
 - New topic: create a new file in the matching folder, using the Step 3 format.
-- New test questions: append to `interview/my-test.md`, and add a new dated progress entry without changing old ones.
 - Add new links to `README.md` and new rows to `coverage.md`.
 - If new material contradicts an existing note, don't change it. Tell me and ask.
 - End by listing what you added and what you skipped.
@@ -66,7 +65,6 @@ advanced/indexes.md            B-tree, partial, covering, GIN vs GiST, selectivi
 advanced/composite-indexes.md
 advanced/query-optimization.md EXPLAIN (ANALYZE, BUFFERS), trade-offs
 interview/cheat-sheet.md
-interview/my-test.md           every question, my answer, feedback, ideal answer
 ```
 
 ## Step 3: Format of each topic file
