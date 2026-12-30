@@ -2,9 +2,7 @@
 
 Operator precedence determines how SQL groups conditions without parentheses. `AND` binds more tightly than `OR`; parentheses make the intended grouping explicit.
 
-Sources: T 293-384, 2244-2547; B02, B19, B20. The first query reuses session employees to demonstrate the IT/Finance requirement.
-
-## Session Requirement: IT or Finance, at Least 60000
+## IT or Finance, at Least 60000
 
 ```sql
 WITH employees(name, department, salary) AS (
@@ -68,8 +66,6 @@ The second form would allow every Finance row, including David's salary of 55000
 - [NULL logic](null-logic.md)
 - [Booleans](booleans.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A building admits someone with a ticket and either a student card or staff card. Without the right grouping, the rule might accidentally admit every staff-card holder without checking for a ticket.

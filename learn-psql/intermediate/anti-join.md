@@ -2,25 +2,21 @@
 
 An anti-join keeps rows from one table for which **no qualifying match exists** in another. It is an idea, not a PostgreSQL `ANTI JOIN` keyword; write it with `NOT EXISTS` or an appropriate `LEFT JOIN ... IS NULL`.
 
-Sources: S06-S07; T 4046-4184 (I09-I10).
+## Three-customer Example: Charlie
 
-## Screenshot Scenario: Charlie
-
-S06 asks for customers with no completed orders and shows this result:
+Find customers with no completed orders. In this teaching example, Alice and Bob have completed orders, while Charlie has only cancelled and pending orders. The result is:
 
 | customer_id | name |
 |---:|---|
 | 3 | Charlie |
 
-The source explains that Charlie has only cancelled and pending orders. It does **not** show the complete input tables, so the Charlie-only result cannot be reproduced from a complete source fixture. Do not substitute the different transcript Q7 data below.
-
-S06 shows both `NOT EXISTS` and `LEFT JOIN ... WHERE o.order_id IS NULL`. Their query bodies are preserved in the runnable reconstruction under **Extra (not from my sessions)** below; only its missing input rows are invented. The next section instead uses the complete, different Q7 source dataset.
+Both `NOT EXISTS` and `LEFT JOIN ... WHERE o.order_id IS NULL` can express this check; see the [three-customer queries](#three-customer-example-queries) below. The next example uses five customers with different orders, so it has a different result.
 
 Read `NOT EXISTS` as: "Is there a completed order for this customer? If yes, skip the customer. If no, keep them." `SELECT 1` is a convention because `EXISTS` checks whether a row exists, not the value selected by this simple subquery.
 
-## Transcript Q7: A Different Complete Dataset
+## Five-customer Example: Bob, David, and Emma
 
-This standalone query contains all five customers and all six orders from T Q7. The completed order with a NULL `customer_id` is deliberate; it does not match any customer's ID.
+This standalone query contains five customers and six orders. Unlike the three-customer example, Bob has only a cancelled order and Charlie has a completed order; David and Emma have no orders. The completed order with a NULL `customer_id` is deliberate; it does not match any customer's ID.
 
 ```sql
 WITH customers(customer_id, name) AS (
@@ -82,7 +78,7 @@ WHERE o.order_id IS NULL
 ORDER BY c.customer_id;
 ```
 
-It returns Bob, David, and Emma again. Check a column guaranteed non-NULL for a real matched row, such as the source schema's primary key `o.order_id`. The completed-status test belongs in `ON`; `WHERE` then keeps the unmatched rows. PostgreSQL may plan either formulation as an anti-join; a particular plan is not guaranteed.
+It returns Bob, David, and Emma again. Check a column guaranteed non-NULL for a real matched row, such as `o.order_id` when it is a primary key; every order ID in this example is non-NULL. The completed-status test belongs in `ON`; `WHERE` then keeps the unmatched rows. PostgreSQL may plan either formulation as an anti-join; a particular plan is not guaranteed.
 
 ## NOT IN and NULL
 
@@ -98,14 +94,14 @@ SELECT 2 NOT IN (1, 3) AS no_null,
 | `2 NOT IN (1, 3, NULL)` | UNKNOWN (SQL NULL) |
 | `1 NOT IN (1, 3, NULL)` | FALSE |
 
-`WHERE` keeps only TRUE. In the Q7 fixture, the completed customer IDs are `1, 3, NULL`: `NOT IN` is FALSE for 1 and 3, UNKNOWN for 2, 4, and 5, and therefore returns **no customers**. `NOT EXISTS` avoids this NULL-in-the-list problem by checking matching rows instead.
+`WHERE` keeps only TRUE. In the five-customer fixture, the completed customer IDs are `1, 3, NULL`: `NOT IN` is FALSE for 1 and 3, UNKNOWN for 2, 4, and 5, and therefore returns **no customers**. `NOT EXISTS` avoids this NULL-in-the-list problem by checking matching rows instead.
 
 ## Common Mistakes
 
 - Confusing "no completed orders" with "no orders at all." Cancelled/pending-only customers also qualify.
 - Forgetting the correlation `o.customer_id = c.customer_id`, which would ask whether any completed order exists anywhere.
 - Testing a nullable detail such as `amount IS NULL` instead of a non-NULL match key.
-- Treating the S06 Charlie-only and Q7 Bob/David/Emma outputs as contradictory. They belong to different datasets.
+- Treating the Charlie-only and Bob/David/Emma outputs as contradictory. They belong to different datasets: Charlie has no completed orders in the three-customer example but does in the five-customer example.
 
 ## Interview Q&A
 
@@ -115,15 +111,13 @@ SELECT 2 NOT IN (1, 3) AS no_null,
 
 **Q: Can the left-join alternative be optimized as an anti-join?** Yes, PostgreSQL may recognize it, as it may with `NOT EXISTS`.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Check a guest list against a list of people who collected a ticket. Keep guests with no matching collection record. The absence of a collection is the point; the contents of a matching receipt are not.
 
-### Reconstructed Charlie Fixture
+## Three-customer Example: Queries
 
-This is **invented teaching data, not the missing S06 input**. It preserves only the source's Charlie scenario and result. Alice and Bob are given completed orders, while Charlie is given one cancelled and one pending order.
+This teaching fixture has three customers and four orders. Alice and Bob have completed orders, while Charlie has one cancelled and one pending order.
 
 ```sql
 WITH customers(customer_id, name) AS (
@@ -146,7 +140,7 @@ WHERE NOT EXISTS (
 |---:|---|
 | 3 | Charlie |
 
-The source's left-join query body also works with this explicitly reconstructed fixture:
+The equivalent left-join query uses the same three-customer fixture:
 
 ```sql
 WITH customers(customer_id, name) AS (

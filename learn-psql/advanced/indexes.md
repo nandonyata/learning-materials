@@ -2,7 +2,7 @@
 
 An index is a separate structure that helps PostgreSQL locate matching rows without always reading the whole table. It can speed up reads, but uses storage and adds work to inserts, updates, and deletes.
 
-Session coverage: A06, A08-A11; T 5043-5098, 5121-5198. Composite indexes are covered in [their own note](composite-indexes.md).
+Composite indexes are covered in [their own note](composite-indexes.md).
 
 ## Analogy and Visual
 
@@ -61,7 +61,7 @@ The full [slow-query walkthrough](query-optimization.md#slow-query-walkthrough) 
 
 ## Covering Index: Carry the Required Columns
 
-The session's covering alternative for the email lookup is:
+A covering alternative for the email lookup is:
 
 ```sql
 CREATE INDEX idx_users_email
@@ -99,18 +99,18 @@ CREATE INDEX idx_booking_period
 ON bookings USING GIST(booking_period);
 ```
 
-The session's use case is finding overlapping booking periods. A complete range query and sample result appear in the supplementary fixture below.
+One use case is finding overlapping booking periods. A complete range query and sample result appear in the fixture below.
 
 ## Selectivity
 
 Selectivity describes the fraction of rows matching a condition. In everyday interview language, a *highly selective* filter keeps relatively few rows.
 
-| Session illustration | Matching fraction | Index implication |
+| Illustrative filter | Matching fraction | Index implication |
 |---|---:|---|
 | Email lookup, illustrated as a small matching fraction | 1% | Often a good candidate on a large table |
 | Common Boolean value | 90% | Reading most of the table may favor a sequential scan |
 
-The session pairs the phrase "unique email" with the illustrative 1% figure. See the correction below rather than treating 1% as an inherent property of uniqueness.
+The 1% figure is illustrative, not an inherent property of a unique email. A truly unique non-NULL email equality lookup matches at most one row, which is 1% only in a 100-row table.
 
 ## Common Mistakes
 
@@ -141,11 +141,9 @@ The session pairs the phrase "unique email" with the illustrative 1% figure. See
 - [Filtering and timestamp ranges](../basic/filtering.md)
 - [Ordering](../basic/order-by.md)
 
-## Extra (not from my sessions)
+## Access Methods Versus Design Attributes
 
-### Access Methods Versus Design Attributes
-
-The session's list mixes two different classifications. They are not six mutually exclusive index types.
+Access methods and design attributes are different classifications. B-tree, GIN, GiST, composite, partial, and covering are not six mutually exclusive index types.
 
 | Classification | Examples | What it describes |
 |---|---|---|
@@ -158,17 +156,17 @@ For example, `ON orders(customer_id, created_at DESC) WHERE status = 'pending'` 
 
 GIN and GiST support particular operators through operator classes. Neither is a universal accelerator for every operation on JSONB, text, geometry, or ranges. Built-in range types support the GiST overlap example below without a spatial extension.
 
-### Corrections and Visibility
+## Index Design and Visibility Caveats
 
 - A truly unique non-NULL email equality lookup matches at most one row. One row is 1% only in a 100-row table; it is not always 1%.
-- The two session definitions named `idx_users_email` are alternatives. Do not create both under the same name in one schema. The fixture below uses only the covering version.
+- The two definitions named `idx_users_email` are alternatives. Do not create both under the same name in one schema. The fixture below uses only the covering version.
 - The planner must be able to establish that a query implies a partial index predicate. A generic parameterized status condition may not establish that implication at planning time.
 - Index-only scans use the visibility map to avoid heap visits for all-visible pages. Otherwise heap visibility checks can still be needed; inspect `Heap Fetches` when an index-only scan is shown.
 - Partial indexes do not remove write costs. Entering or leaving the qualifying subset, changing indexed values, and later cleanup can all require work.
 
-### Stand-Alone Sample Data, Queries, and Results
+## Stand-Alone Sample Data, Queries, and Results
 
-This deliberately small fixture illustrates correctness, not speed. Run it in a fresh connection: temporary tables keep it separate from permanent application data. Tiny tables may use sequential scans even after indexes are created. The SQL is provided for the separate SQL verification pass; no measured plan or runtime is claimed here.
+This deliberately small fixture illustrates correctness, not speed. Run it in a fresh connection: temporary tables keep it separate from permanent application data. Tiny tables may use sequential scans even after indexes are created. No measured plan or runtime is claimed here.
 
 ```sql
 CREATE TEMP TABLE users (

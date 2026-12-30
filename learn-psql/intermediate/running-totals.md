@@ -2,11 +2,9 @@
 
 A running total adds the current value to the values before it in a chosen order. A window sum keeps every detail row and shows the accumulated amount beside it.
 
-Sources: S10; T 4539-4661 (I14-I15).
-
 ## Four-sales Example
 
-The screenshot's sales amounts are 100, 200, 150, and 300 on four consecutive dates. Each date is unique in this sample.
+The sales amounts are 100, 200, 150, and 300 on four consecutive dates. Each date is unique in this sample.
 
 ```sql
 WITH sales(sale_date, amount) AS (
@@ -28,13 +26,13 @@ ORDER BY sale_date;
 | 2026-01-03 | 150 | 450 | 100 + 200 + 150 |
 | 2026-01-04 | 300 | 750 | 100 + 200 + 150 + 300 |
 
-This source query relies on the ordered default frame. With unique dates it gives the intended accumulation; tied dates require care, as explained in [window frames](window-frames.md).
+This query relies on the ordered default frame. With unique dates it gives the intended accumulation; tied dates require care, as explained in [window frames](window-frames.md).
 
-To restart a total for each customer, add `PARTITION BY customer_id` inside `OVER`. That requires a real `customer_id` column; the screenshot's four-row sales table does not contain one. The next complete source fixture does.
+To restart a total for each customer, add `PARTITION BY customer_id` inside `OVER`. That requires a real `customer_id` column. The four-row sales table above tracks only dates and amounts; the separate six-order example below includes customer IDs and different amounts.
 
 ## Per-customer Total with Same-date Orders
 
-The complete six-order transcript sample contains two orders for customer 1 on January 5. Process the smaller `order_id` first.
+The six-order sample contains two orders for customer 1 on January 5. Process the smaller `order_id` first.
 
 ```sql
 WITH orders(order_id, customer_id, order_date, amount) AS (
@@ -103,9 +101,7 @@ The ordering includes a unique `order_id`, so the default ordered `RANGE` frame 
 
 **Q: What does UNBOUNDED PRECEDING mean?** Start at the first row of the current partition, not the entire table across all customers.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Imagine a cashier writing a subtotal after each receipt. A running total never clears the earlier receipts. A separate notebook for each customer is partitioning; putting each notebook's receipts in date-and-ID order defines the sequence.
 

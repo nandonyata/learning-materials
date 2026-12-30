@@ -2,8 +2,6 @@
 
 `ORDER BY` sorts returned rows. `ASC` means ascending; `DESC` means descending, and additional sort keys decide the order when earlier keys tie.
 
-Sources: T 736-980, 1093-1201, 1582-1724; B06, B07, B09, B13. Data and expected results below are session-derived.
-
 ## Salary, Then Hire Date
 
 ```sql
@@ -52,7 +50,7 @@ To sort highest price first but keep unknown prices last, use `ORDER BY price DE
 
 ## Gotchas
 
-- `ORDER BY salary DESC, salary` repeats the same information. It cannot break a salary tie; use `hire_date DESC` for the session requirement.
+- `ORDER BY salary DESC, salary` repeats the same information. It cannot break a salary tie; use `hire_date DESC` to put newer hires first.
 - `department <> 'HR'` uses a string literal. `"HR"` would refer to an identifier.
 - The hire-date question requires `salary IS NOT NULL`, not `IS NULL`.
 - Pagination with timestamp ties needs a unique final key, such as `created_at DESC, order_id DESC`.
@@ -72,12 +70,10 @@ To sort highest price first but keep unknown prices last, use `ORDER BY price DE
 - [Calculated columns](calculated-columns.md)
 - [COALESCE](coalesce.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Sort a stack of job applications by score. If two scores match, compare application dates. If both match and their exact order matters, compare a unique application number.
 
-### No Implicit Ordering
+## No Implicit Ordering
 
 Without `ORDER BY`, a query does not guarantee a row order. A unique last key fixes ties for a given dataset, but does not freeze data across separate page requests.

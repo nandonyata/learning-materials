@@ -2,8 +2,6 @@
 
 Join fan-out happens when joining independent one-to-many relationships multiplies the detail rows. Summing after that multiplication can double-count both sides; aggregate each detail table to one row per parent before joining.
 
-Sources: T 4188-4377; S08 (I11).
-
 ## Complete Billing Sample
 
 **Orders**
@@ -122,7 +120,7 @@ Bob remains even without payments. Charlie remains even without items or payment
 - Joining raw items and raw payments, then using `GROUP BY` as if it could undo their multiplication. The duplicated values are already inputs to `SUM`.
 - Using inner joins and losing orders with no detail rows.
 - Applying `COALESCE` only to the final balance; normalize each missing component so a real amount is not lost through NULL arithmetic.
-- Calling the payment-sum CTE `payment_count`. The session's query was correct, but `payment_totals` describes its `SUM(amount)` more accurately.
+- Calling the payment-sum CTE `payment_count`. That name does not change the calculation, but `payment_totals` describes its `SUM(amount)` more accurately.
 
 ## Interview Q&A
 
@@ -132,13 +130,11 @@ Bob remains even without payments. Charlie remains even without items or payment
 
 **Q: How do you prevent it?** Aggregate items and payments independently by `order_id`, then left join those summaries to orders.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 An envelope contains two item slips and two payment slips. Pairing every item slip with every payment slip makes four pairs, but it does not create more purchases or money. Total each pile once before writing the envelope's summary.
 
-### DISTINCT Is Not a General Repair
+## DISTINCT Is Not a General Repair
 
 `SUM(DISTINCT amount)` can hide duplication in one sample but also removes separate legitimate payments with equal amounts. Fix the row relationships, not just repeated numeric values.
 

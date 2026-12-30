@@ -2,11 +2,9 @@
 
 Locks coordinate transactions that might change the same data. A deadlock is a cycle of transactions waiting for locks held by each other, so none can proceed without intervention.
 
-Sources: T 4736-4793, 4922-4988; A02-A03. The overselling interview question was skipped; studying its explanation is not a completed test attempt.
-
 ## Why a Stock Check Can Race
 
-Source schema:
+Practice schema:
 
 ```sql
 CREATE TEMP TABLE products (
@@ -22,7 +20,7 @@ CREATE TEMP TABLE orders (
 INSERT INTO products VALUES (101, 'Laptop', 1);
 ```
 
-The original definitions are shown as TEMP tables here for isolated practice. TEMP tables are private to one connection; use a separate practice database with ordinary tables for the two-session race.
+These TEMP tables allow isolated practice. TEMP tables are private to one connection; use a separate practice database with ordinary tables for the two-session race.
 
 | Customer A | Customer B |
 |---|---|
@@ -33,7 +31,7 @@ If the application makes both decisions from those unprotected reads, it can pro
 
 ## Atomic Conditional Update
 
-The source's essential stock operation:
+The essential stock operation is a guarded update:
 
 ```sql
 UPDATE products
@@ -54,7 +52,7 @@ If the first transaction rolls back, the waiting transaction can instead find st
 
 ## Row Locking Alternative
 
-The source shows the lock-acquisition step:
+Acquire the row lock before checking stock:
 
 ```sql
 BEGIN;
@@ -103,15 +101,13 @@ PostgreSQL detects deadlocks and aborts one transaction. Prevent avoidable cycle
 
 **Q: What is a deadlock?** A circular lock wait; PostgreSQL resolves it by aborting a participant.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 An atomic stock update is a ticket dispenser: taking the last ticket and reducing the count are one action. A row lock is holding the dispenser key while checking it. A deadlock is two people each holding the key the other needs.
 
-### Complete Conditional Purchase
+## Complete Conditional Purchase
 
-This implementation combines the source's conditional update and insert requirements using a data-modifying CTE. Use the TEMP setup above in a fresh session for a single-session demonstration.
+This implementation combines the conditional update and insert using a data-modifying CTE. Use the TEMP setup above in a fresh connection for a single-connection demonstration.
 
 ```sql
 BEGIN;
@@ -134,9 +130,9 @@ SELECT product_id, quantity FROM orders;
 
 Result: one inserted order for product 101, quantity 1, and stock 0. Running the purchase transaction a second time inserts **zero rows** and leaves stock 0. If the insert fails, roll back the transaction; the stock change must not be committed separately.
 
-For a parameterized quantity, require a strictly positive quantity, compare `stock >= requested_quantity`, and subtract that same quantity. The original schema did not constrain positive order quantities; consider adding that business constraint. Retry deadlock/serialization failures at the transaction boundary. Idempotency for retried HTTP requests is a separate application concern, not solved merely by a row lock.
+For a parameterized quantity, require a strictly positive quantity, compare `stock >= requested_quantity`, and subtract that same quantity. The practice schema above does not constrain positive order quantities; consider adding that business constraint. Retry deadlock/serialization failures at the transaction boundary. Idempotency for retried HTTP requests is a separate application concern, not solved merely by a row lock.
 
-### Optimistic Version Check
+## Optimistic Version Check
 
 For a table with an added integer `version` column, a conceptual update is:
 
@@ -150,7 +146,7 @@ WHERE product_id = 101
 RETURNING product_id, version;
 ```
 
-Zero returned rows means the expected version or availability did not match. This example needs that additional column; it is not runnable against the source's unmodified schema. It still takes database write locks; "optimistic" refers to application conflict detection, not absence of all locking.
+Zero returned rows means the expected version or availability did not match. This example needs that additional column; it is not runnable against the unmodified practice schema above. It still takes database write locks; "optimistic" refers to application conflict detection, not absence of all locking.
 
 ## Related Topics
 

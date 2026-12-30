@@ -2,9 +2,7 @@
 
 `NULL` represents a missing or unknown value, not zero or an empty string. SQL conditions can be TRUE, FALSE, or UNKNOWN; `WHERE` keeps only TRUE rows.
 
-Sources: T 388-495, 1093-1201, 2244-2376; B03, B09, B19. Examples, truth values, and expected results below are session-derived.
-
-## The Six Session Truth Values
+## Truth Values
 
 | Expression | Result |
 |---|---|
@@ -43,7 +41,7 @@ ORDER BY name ASC;
 | Charlie | 80000 |
 | Emma | 72000 |
 
-The original `manager_id = NULL` condition would return zero rows. The draft also omitted the required name sort.
+`manager_id = NULL` would return zero rows. Include `ORDER BY name ASC` for the required alphabetical result.
 
 ## Exclude Cancelled, Keep Unknown Statuses
 
@@ -114,12 +112,10 @@ PostgreSQL defaults to `ASC NULLS LAST` and `DESC NULLS FIRST`. Specify `ORDER B
 - [ORDER BY](order-by.md)
 - [Anti-joins and the NOT IN NULL trap](../intermediate/anti-join.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 An unanswered survey question is not a "no." If you do not know someone's age, you cannot prove either that they are 30 or that they are not 30.
 
-### NULL-Safe Equality Details
+## NULL-Safe Equality Details
 
 `NULL IS NOT DISTINCT FROM NULL` is TRUE, while `NULL IS DISTINCT FROM NULL` is FALSE. These comparisons never produce UNKNOWN.

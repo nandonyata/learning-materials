@@ -2,8 +2,6 @@
 
 Concatenation combines text into one value. PostgreSQL offers `CONCAT`, the `||` operator, and `CONCAT_WS`; their NULL handling is different.
 
-Sources: T 2691-2909; B23, B24; S05. Fixtures, queries, and expected results below are session-derived. The source's escaped operator was a rendering artifact; executable SQL uses `||`.
-
 ## Three Methods and NULL Behavior
 
 ```sql
@@ -92,10 +90,9 @@ CONCAT_WS(' ', ...) -> David Garcia
 
 ## Gotchas
 
-- The optional-middle-name answer omitted the comma after `user_id`; the logic was right but the SQL had a syntax error.
+- Include a comma after `user_id` before the full-name expression; omitting it is a syntax error.
 - `CONCAT(first_name, ' ', middle_name, ' ', last_name)` leaves two spaces when the middle name is NULL. `CONCAT_WS` avoids that issue for NULL fields.
 - Do not expect `||` to ignore NULL like `CONCAT` does.
-- The session's user schema also listed `created_at`, but the provided data and this question do not use it.
 
 ## Interview Q&A
 
@@ -112,16 +109,14 @@ CONCAT_WS(' ', ...) -> David Garcia
 - [COALESCE](coalesce.md)
 - [Booleans](booleans.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 `CONCAT` tapes together all available pieces, including any separate space pieces. `||` stops with an unknown result if a required piece is missing. `CONCAT_WS` lays out the available pieces first, then places spaces between them.
 
-### Empty Strings and Separators
+## Empty Strings and Separators
 
 Empty text is not NULL: `CONCAT_WS` does not skip empty strings, so empty middle names can still create extra spaces. Its NULL-skipping rule applies to value arguments; a NULL separator makes the result NULL.
 
-### Phone Number Types
+## Phone Number Types
 
-Keep phone numbers as text so leading zeros survive, as in the session's `VARCHAR` schema. They are identifiers to display, not numbers to add or divide.
+Keep phone numbers as text, such as `VARCHAR`, so leading zeros survive. They are identifiers to display, not numbers to add or divide.

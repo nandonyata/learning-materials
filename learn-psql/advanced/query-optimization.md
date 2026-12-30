@@ -2,7 +2,7 @@
 
 Query optimization means finding why a query is expensive and choosing a change that improves the actual workload. Start with data size, selectivity, query frequency, and the execution plan, not an automatic "add an index."
 
-Session coverage: A13-A18; T 5200-5252, 5290-5622. The Indonesian plan walkthrough is translated into English. All workload figures and before/after plans here are hypothetical session examples, not measured local results.
+All workload figures and before/after plans here are hypothetical examples, not measured local results.
 
 ## Inspect the Plan
 
@@ -27,7 +27,7 @@ WHERE customer_id = 101;
 | `Loops` | How many times a plan node executed |
 | `Buffers` | Information about database block accesses |
 
-## Seven Practices from the Sessions
+## Seven Optimization Practices
 
 1. Select only necessary columns rather than always using `SELECT *`.
 2. Choose indexes based on actual query patterns.
@@ -60,7 +60,7 @@ Customers of an e-commerce application complain that their pending-orders page l
 
 ### Schema and Query
 
-The session's table definition, written as executable DDL:
+The orders table is defined as follows:
 
 ```sql
 CREATE TABLE orders (
@@ -188,7 +188,7 @@ Changing an order from pending to completed also requires partial-index maintena
 
 ## Full Simulated Before Plan
 
-**Simulation, not a measured benchmark.** This is the complete illustrative before output supplied in the session, translated surrounding explanation included. The supplied output omits numeric metrics on its `Sort` line; no missing metrics have been invented.
+**Simulation, not a measured benchmark.** This illustrative plan omits numeric metrics on its `Sort` line; it is not a complete captured server plan. No missing metrics have been invented.
 
 ```text
 Limit  (cost=223001.73..223001.75 rows=10 width=22)
@@ -228,7 +228,7 @@ The central problem is examining ten million rows to return ten, not simply seei
 
 ## Full Simulated After Plan
 
-After creating `idx_pending_customer_orders`, run the same `EXPLAIN (ANALYZE, BUFFERS)` query. The session's complete illustrative after output is:
+After creating `idx_pending_customer_orders`, run the same `EXPLAIN (ANALYZE, BUFFERS)` query. The following illustrates a possible after plan:
 
 **Simulation, not a measured benchmark.**
 
@@ -275,7 +275,7 @@ The status condition is already enforced by the index's predicate; the scan find
 
 ## Explain Every Plan Field
 
-The session uses this example:
+Consider this index-scan node:
 
 ```text
 (cost=0.29..320.90 rows=80 width=22)
@@ -293,7 +293,7 @@ The session uses this example:
 | Actual `rows=10` | Rows actually produced per loop |
 | `loops=1` | Number of executions of this node |
 
-`cost` is in planner cost units, **not milliseconds**. The fields labeled `actual` above are still invented values because the supplied plans are simulations.
+`cost` is in planner cost units, **not milliseconds**. The fields labeled `actual` above are still invented values because these plans are simulations.
 
 ## Six Interview Inspection Priorities
 
@@ -339,7 +339,7 @@ Evaluate trade-offs
 
 **Q: Does `EXPLAIN ANALYZE` change data?** It executes its statement, including data-changing statements. Plain `EXPLAIN` only estimates.
 
-**Q: Is the shown ~8256x improvement a benchmark?** No. It is a ratio calculated from simulated session timings, 784.310 ms and 0.095 ms.
+**Q: Is the shown ~8256x improvement a benchmark?** No. It is a ratio calculated from simulated timings, 784.310 ms and 0.095 ms.
 
 ## Common Mistakes
 
@@ -360,13 +360,11 @@ Evaluate trade-offs
 - [Join fan-out](../intermediate/join-fan-out.md)
 - [LIMIT and OFFSET](../basic/limit-offset.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Optimizing a query is like improving a delivery route. First find out whether the driver is visiting too many streets, carrying unnecessary parcels, or repeatedly returning to the same stop. A new street map is like an index: useful when it avoids wasted travel, but not automatically worth maintaining for a tiny route used once a month.
 
-### Reading Plans Without Double-Counting
+## Reading Plans Without Double-Counting
 
 - `Buffers: shared hit` counts accesses satisfied from PostgreSQL shared buffers. `shared read` counts blocks read into those buffers; the operating system may have cached the data, so this is not necessarily physical disk I/O.
 - Buffer counts are accesses, not necessarily distinct blocks. Parent-node buffer statistics include child work, so do not add the repeated 18,000/55,000 counts at `Limit` and `Seq Scan` as separate totals.
@@ -375,11 +373,11 @@ Optimizing a query is like improving a delivery route. First find out whether th
 - Planning time is reported separately from execution time. Neither is the same as an application's full end-to-end request time.
 - A top-N sort keeps a limited set of best candidates, but still has to consume the scan's candidate rows. It does not let an unordered table scan stop after ten matches.
 - Estimated 80 versus actual ten in the after index scan is not by itself evidence of bad estimates: `LIMIT` stopped the scan before completion.
-- The supplied before plan lacks the cost/time/row fields normally printed on its `Sort` line. It is preserved as supplied rather than fabricated into a complete captured server plan.
+- The illustrative before plan lacks the cost/time/row fields normally printed on its `Sort` line. It is not a complete captured server plan; do not infer missing metrics.
 
-### Candidate DDL and Ordering Detail
+## Candidate DDL and Ordering Detail
 
-The session names four candidates but supplies DDL only for the chosen partial index. Here are the other three alternatives, for comparison rather than automatic installation:
+Alongside the partial index, the other three candidates can be defined as follows, for comparison rather than automatic installation:
 
 ```sql
 CREATE INDEX idx_orders_status ON orders(status);
@@ -390,13 +388,13 @@ ON orders(customer_id, status, created_at);
 
 With equality on both `customer_id` and `status`, PostgreSQL can scan the full composite B-tree backward to produce `created_at DESC`, even though that candidate declares the date key ascending. It still indexes all statuses, which may be useful for a broader workload but costs more scope than the pending-only design.
 
-The selected partial index is **not covering** for the original query: `amount` is not stored in it, and the table's primary key is not automatically carried as an output payload in every secondary index. The supplied after plan is an `Index Scan`, not an `Index Only Scan`.
+The selected partial index is **not covering** for the pending-orders query: `amount` is not stored in it, and the table's primary key is not automatically carried as an output payload in every secondary index. The illustrative after plan is an `Index Scan`, not an `Index Only Scan`.
 
 No particular candidate is automatically best for all customers, statuses, or workloads. Check representative parameters and the other queries sharing the table.
 
-### Small, Stand-Alone Result Fixture
+## Small, Stand-Alone Result Fixture
 
-This supplementary fixture demonstrates query results only. It does not recreate the ten-million-row workload or reproduce the simulated timings. Use a fresh connection so this temporary `orders` does not conflict with another example's temporary table.
+This small fixture demonstrates query results only. It does not recreate the ten-million-row workload or reproduce the simulated timings. Use a fresh connection so this temporary `orders` does not conflict with another example's temporary table.
 
 ```sql
 CREATE TEMP TABLE orders (
@@ -459,12 +457,10 @@ Both return:
 | 3 |
 | 4 |
 
-This equivalence is demonstrated for the session's `timestamp` column. For `timestamptz`, choose the intended business time zone and corresponding boundaries explicitly. "Less index-friendly" refers to an ordinary index on the raw column, not a claim that expression indexes can never support expression filters.
+This equivalence is demonstrated for the fixture's `timestamp` column. For `timestamptz`, choose the intended business time zone and corresponding boundaries explicitly. "Less index-friendly" refers to an ordinary index on the raw column, not a claim that expression indexes can never support expression filters.
 
-### Verification Scope
+## Measuring a Representative Workload
 
-The session's schema sketch is completed with `CREATE TABLE` above without changing its columns. Added fixture data and expected outputs are supplementary, not historical session data.
-
-The supplemental verification runner executes the small result fixtures and checks their expected rows on PostgreSQL 16.9; see the [verification record](../coverage.md). No local benchmark, generated ten-million-row dataset, or runtime validation of PostgreSQL 18 skip scan is claimed by this note. PostgreSQL 16.9 cannot verify the latter feature.
+The small fixtures and expected outputs demonstrate correctness, not performance. No local benchmark, generated ten-million-row dataset, or runtime validation of PostgreSQL 18 skip scan is claimed by this note. The available local PostgreSQL runtime is 16.9, which cannot verify PostgreSQL 18 skip-scan behavior.
 
 For a real before/after comparison, use representative data and parameters, refresh planner statistics when appropriate, run the same query under comparable cache and load conditions, and measure write impact as well as reads. Do not try to validate an index choice with this tiny correctness fixture alone.

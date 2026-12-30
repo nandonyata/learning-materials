@@ -2,8 +2,6 @@
 
 A timestamp contains a date and a time. To include an entire month, compare it with an inclusive month start and an exclusive start of the next month.
 
-Sources: T 1582-1965; B13, B15, B16; S03, S04. The January sample below is a session-derived boundary illustration.
-
 ## The Half-Open Range
 
 ```text
@@ -32,7 +30,7 @@ ORDER BY created_at;
 
 The [complete January pagination example](limit-offset.md) also filters `status = 'completed'` and returns David 104, then Charlie 103 on page two.
 
-## Boundary Mistakes From the Sessions
+## Boundary Mistakes
 
 ```sql
 -- Matches only exactly midnight at the start of January 1.
@@ -51,7 +49,7 @@ These are predicate fragments, not standalone statements.
 
 `DATE '2026-06-01'` explicitly declares a date literal. A quoted string can also be converted by PostgreSQL when compared with a typed date/timestamp column; explicit literals make intent clearer.
 
-The March payment draft used `2026-03-01 < '2026-04-01'`. The left side is arithmetic subtraction, and the wrong operand is being compared. Use `paid_at < DATE '2026-04-01'`; also include the required success status and minimum amount.
+In `2026-03-01 < '2026-04-01'`, the left side is arithmetic subtraction, and the wrong operand is being compared. Use `paid_at < DATE '2026-04-01'`; also include the required success status and minimum amount.
 
 ## Gotchas
 
@@ -71,12 +69,10 @@ The March payment draft used `2026-03-01 < '2026-04-01'`. The left side is arith
 - [January pagination](limit-offset.md)
 - [ORDER BY](order-by.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A monthly folder accepts everything from the moment January opens until the moment February opens. February's opening instant belongs to the next folder, so the folders never overlap.
 
-### Time Zones
+## Time Zones
 
-The session schemas use `TIMESTAMP` without a time zone. For `timestamptz`, define which business time zone determines a month and construct its boundaries accordingly; implicit conversions can depend on the session time zone.
+These examples use `TIMESTAMP` without a time zone. For `timestamptz`, define which business time zone determines a month and construct its boundaries accordingly; implicit conversions can depend on the database session time zone.

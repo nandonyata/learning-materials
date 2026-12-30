@@ -2,8 +2,6 @@
 
 `LIKE` matches a text pattern using wildcards. `ILIKE` is PostgreSQL's case-insensitive version, useful when capitalization should not change which rows qualify.
 
-Sources: T 608-714, 2551-2804; B05, B21, B22, B23. Examples and expected results below are session-derived.
-
 ## Pattern Meanings
 
 | Pattern | Meaning |
@@ -80,12 +78,10 @@ The [company employee example](string-concatenation.md) combines `department = '
 - [Filtering](filtering.md)
 - [NULL logic](null-logic.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A pattern is a stencil: literal letters must line up, `%` leaves a flexible gap, and `_` leaves a gap exactly one character wide. `ILIKE` ignores upper/lowercase differences when lining up letters.
 
-### Matching Is Not Validation
+## Matching Is Not Validation
 
 A suffix pattern tests the requested suffix; it is not a complete email-address validator. Text matching also depends on database collation and locale settings, so test the relevant language rules in the target environment.

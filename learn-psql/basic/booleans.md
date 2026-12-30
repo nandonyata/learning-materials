@@ -2,8 +2,6 @@
 
 A PostgreSQL boolean column can contain TRUE, FALSE, or NULL. A `WHERE` condition keeps only TRUE, so unknown boolean values are not automatically treated as active or inactive.
 
-Sources: T 2380-2547, 2913-2969; B20, B25. The active-user example and unanswered review fixture are from the sessions.
-
 ## Boolean Filter Forms
 
 | WHERE form | Rows selected |
@@ -43,7 +41,7 @@ LIMIT 3;
 | 6 | Frank | f@gmail.com | Korea |
 | 3 | Charlie | c@gmail.com | NULL |
 
-The submitted, also correct, WHERE form was:
+An equivalent WHERE form is:
 
 ```sql
 is_active = true
@@ -51,9 +49,9 @@ AND (country != 'Philippines' OR country IS NULL)
 AND email IS NOT NULL
 ```
 
-## Unanswered Fundamentals Review
+## Active Employee Review
 
-Question 23 supplied these employees:
+Given these employees:
 
 | employee_id | name | department | salary | is_active |
 |---:|---|---|---:|---|
@@ -65,16 +63,15 @@ Question 23 supplied these employees:
 | 6 | Frank | IT | 70000 | TRUE |
 | 7 | Grace | Finance | 60000 | TRUE |
 
-Requirements: active only, IT or Finance, salary at least 60000, return `employee_id`, `name`, `salary`, sort salary descending then employee ID ascending, top three. The source's expected result is Charlie 3 / 85000, Alice 1 / 70000, Frank 6 / 70000.
+Requirements: active only, IT or Finance, salary at least 60000, return `employee_id`, `name`, `salary`, sort salary descending then employee ID ascending, top three. The expected result is Charlie 3 / 85000, Alice 1 / 70000, Frank 6 / 70000.
 
-The user requested advancement instead of answering. This question was **not tested**; the solution below is added study material, not a historical user answer.
+See the [active employee review solution](#active-employee-review-solution) below.
 
 ## Gotchas
 
 - `country != 'Philippines'` alone discards NULL countries. Use `IS DISTINCT FROM`, or the grouped `OR country IS NULL` alternative.
-- David in the user example is active and outside the Philippines, but has no email, so he must be excluded.
+- David in the active-user example is active and outside the Philippines, but has no email, so he must be excluded.
 - `NOT is_active` selects FALSE, not NULL.
-- The earlier resubmission of the cancelled-order query corrected Question 18; it was not an answer to the active-user question or new streak credit.
 
 ## Interview Q&A
 
@@ -88,17 +85,15 @@ The user requested advancement instead of answering. This question was **not tes
 - [Operator precedence](operator-precedence.md)
 - [Filtering](filtering.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A status form has three possibilities: the active box is checked, it is explicitly unchecked, or nobody has answered yet. "Not answered" is not proof that the person is inactive.
 
-### Same Selected Rows, Different Expression Values
+## Same Selected Rows, Different Expression Values
 
 The first three active-user forms select the same rows in `WHERE`, but are not identical expressions for NULL input. `IS TRUE` is FALSE for NULL, while `= TRUE` and the bare column are UNKNOWN/NULL.
 
-### Supplementary Review Solution
+## Active Employee Review Solution
 
 ```sql
 WITH employees(employee_id, name, department, salary, is_active) AS (

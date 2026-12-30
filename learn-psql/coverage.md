@@ -174,3 +174,139 @@ The full verification command was rerun successfully after the approved removal 
 - PostgreSQL18 skip scan was checked against the [official documentation](https://www.postgresql.org/docs/18/indexes-multicolumn.html), not executed on the available16.9 server.
 - A live deadlock schedule, crash-durability experiment, and all possible application retry/idempotency cases were not tested.
 - Repeated teaching material across screenshots and transcript was consolidated into topic notes. Personal test history is intentionally excluded as documented above; no source teaching topic was removed by this scope change. The original source directory was left untouched.
+
+## Update: Checkpoint C1 (2026-12-30)
+
+### Source and Scope
+
+C1 = PostgreSQL_Interview_Conversation.md, **Checkpoint 1**, 228 lines, read in full for this update. It replaces the source file's previous contents rather than extending the original transcript. **T continues to identify the earlier 5,626-line version** used in the first build; its line references have not been reassigned to C1. No images are present in the supplied update, so there is no new screenshot evidence against which to check this transcription. The historical S01-S13 register above is unchanged.
+
+Existing notes were read before planning additions. No contradiction with them was found: C1's three-customer fixture differs from the earlier five-customer fixture, rather than correcting its values. All pre-existing note content was preserved; no personal interview record was recreated.
+
+### New-material Inventory
+
+All nine update items below are complete. The original notes and first-build inventory above were not rewritten or reformatted.
+
+- [x] C1-01 C1 26-65, 89: SELECT output aliases are unavailable in JOIN ON and sibling SELECT expressions; distinguish column aliases from FROM/table aliases -> basic/column-aliases.md.
+- [x] C1-02 C1 26-87: price * quantity AS total, invalid WHERE alias, repeat-expression fix and calculated CTE fix; expose total as an outer input column; original source has no input rows -> basic/column-aliases.md, with added runnable fixtures explicitly under Extra.
+- [x] C1-03 C1 100-151: independent customers Alice1/Bob2/Charlie3 and orders (1,completed)/(2,pending), LEFT ON result Alice/Bob/Charlie versus WHERE Alice -> intermediate/on-vs-where.md.
+- [x] C1-04 C1 153-193: all eight INNER/LEFT/RIGHT/FULL and ON/WHERE combinations, every output row, counts ON1/3/2/4 versus WHERE1/1/1/1 -> intermediate/on-vs-where.md.
+- [x] C1-05 C1 179-208: RIGHT preserves the pending order with NULL customer; FULL ON leaves Bob's customer row and pending order as separate unmatched rows; preservation captions belong to specific join types -> intermediate/on-vs-where.md.
+- [x] C1-06 C1 201-209: CROSS JOIN has no ON clause; filter its result with WHERE -> intermediate/joins.md.
+- [x] C1-07 C1 211-224: relationship/matching/final-row/group-filter decision table; outer-join placement can change results, not always; NULL-rejecting exception linked to existing anti-join fixture -> intermediate/on-vs-where.md.
+- [x] C1-08 C1 34, 65, 195-220: qualify error claim when an input total column exists; retain name-resolution caveats; no guaranteed output order without ORDER BY; do not invent order_id for C1's two-column orders fixture -> basic/column-aliases.md; intermediate/on-vs-where.md; qualifications below.
+- [x] C1-09 C1 additions: new README section links and source-aware coverage; execute new valid examples, assert all join variants/counts and three alias-scope errors; rerun existing verification -> README.md; verification/check_notes.py.
+
+### Already Covered or Not Tasks
+
+- C1 34-65: logical query order and the existing WHERE/GROUP BY/HAVING/ORDER BY alias rules are already covered in basic/query-execution-order.md and basic/column-aliases.md; do not duplicate those lessons.
+- C1 67-87: the general repeat-expression and CTE/subquery remedies already exist; retain only the new multiplication example, not another general CTE lesson.
+- C1 93-98, 201-208, 224: matching versus post-join filtering and general outer-join preservation already exist; add only their new worked cross-type comparison.
+- C1 218, 220: HAVING and anti-join NULL checks are already covered. C1's orders sample has no order_id column, so link the existing complete anti-join example rather than present that hypothetical fragment as runnable here.
+- C1 7-13, 226-228: checkpoint acknowledgement and conversation-export requests are source record, not tasks to execute. No interview question was answered, graded, or advanced.
+
+### Source Qualifications
+
+| Source wording or omission | Treatment in the additions |
+|---|---|
+| C1 34 says the WHERE alias query errors | State the assumed absence of an input total column. A real input total can resolve successfully while still not referring to the SELECT expression; verified both cases |
+| C1 65 explains alias visibility using logical clause order | Retain existing PostgreSQL name-resolution caveats; add only the two newly explicit unsupported locations rather than replace the existing explanation |
+| C1 195-199 contains detached interactive captions | Attach each preserved-side explanation to its particular join and status-filter placement instead of treating every caption as universally applicable |
+| C1 206-208 says outer-join placement is different | Qualify as can change the result; the supplied eight results are correct, but differences are not inevitable for every dataset or predicate |
+| C1 220 uses order_id despite omitting it from the sample | Treat it as a hypothetical reference to the existing anti-join lesson, not an executable column in C1's fixture |
+| C1's example SELECT statements omit ORDER BY | Preserve result contents; explicitly order the supplementary combined display rather than promise source row order |
+
+### Update Verification
+
+Command: `python3 verification/check_notes.py --database postgres`. Passed on **PostgreSQL 16.9 (Postgres.app)** on **2026-12-30**. Verification runs in the runner's isolated schema; cleanup confirmed that schema was removed. No source files were edited or deleted.
+
+| Check | Result after C1 additions |
+|---|---|
+| Notes and links | All39 required Markdown files,39 fence checks,39 ASCII checks and216 local-link checks passed |
+| Standalone SQL | All64 queries passed, including four added C1 queries;209 result rows and60 result tables checked |
+| C1 multiplication fixes | Both added runnable fixtures return1200 and1250; new independent expected-result assertions passed |
+| C1 join comparison | All14 output rows across eight choices match the transcript; independent counts verified INNER1/1, LEFT3/1, RIGHT2/1, FULL4/1 |
+| C1 alias errors | WHERE, JOIN ON and sibling SELECT each raise undefined-column SQLSTATE42703 when no input total exists; input-name collision and table-alias qualification also verified |
+| C1 CROSS JOIN | Filtered result Alice/completed; separate unfiltered six-pair check passed |
+| Total regression scope | 22 pinned result checks,19 required-example checks,nine supplemental checks and five expected SQL errors passed |
+| Existing fixture/concurrency scope | All six reviewed fixture groups using17 SQL fences and all four two-session concurrency schedules passed unchanged |
+
+The113 topic SQL fences include32 illustrative/dependent fragments not executed independently, up from27 before C1. The five added fragments are the original alias queries and LEFT JOIN formulations; their valid behavior is exercised in the complete runnable examples, and the intentionally invalid WHERE form is checked as an expected error. The supplemental multiplication rows, combined-query wrapper and CROSS JOIN exercise are labeled Extra. No production-performance or PostgreSQL18 runtime claims were added.
+
+## Readability Revision: Eight Separate Join Examples (2026-12-30)
+
+The user supplied eight visual states of the interactive comparison and explicitly requested replacement of the long combined query. These images were read directly from the conversation: INNER ON/WHERE, LEFT ON/WHERE, RIGHT ON/WHERE, and FULL ON/WHERE, in that order. They confirm the same input rows and outputs already recorded for C1; no SQL-result contradiction was found. The prior C1 entry above records the earlier packaging and verification, not the current layout.
+
+- [x] C1-V01 All eight images: replace the supplemental UNION ALL wrapper and combined output table with four join sections, each containing separate ON/WHERE queries, result tables, row counts, and explanations -> intermediate/on-vs-where.md.
+- [x] C1-V02 Images5 and7: retain the pending order with NULL customer under RIGHT ON, and retain Bob's customer and pending order as two separate unmatched rows under FULL ON -> intermediate/on-vs-where.md.
+- [x] C1-V03 Keep the shared sample tables once and the small row-count summary; provide optional collapsed TEMP setup under Extra for running the short queries -> intermediate/on-vs-where.md.
+- [x] C1-V04 Test all eight short queries independently with the shared setup, compare every result to both the note table and independent expected rows, and rerun the full verification -> verification/check_notes.py.
+
+Only the affected checkpoint comparison was reorganized with the user's approval. The earlier five-customer examples, source transcript, other topic notes, and existing README links were left unchanged. The long combined query was an added teaching wrapper, not source SQL; removing it drops no source example or result.
+
+Verification: `python3 verification/check_notes.py --database postgres` passed on PostgreSQL16.9. All eight short join queries were executed independently, and all14 result rows matched both their nearby tables and independent expected results. Row counts remain INNER1/1, LEFT3/1, RIGHT2/1, FULL4/1. Result ordering is compared without assuming an ORDER BY that the examples do not contain.
+
+The full run also passed all63 remaining standalone queries,67 Markdown result-table checks,216 local links,39 document/fence/ASCII checks, six existing reviewed fixture groups, five expected alias errors, and four concurrency schedules. The63 standalone queries exclude the removed combined wrapper; the eight short joins are now counted separately as shared-fixture examples. In total,26 SQL fences were exercised through reviewed fixtures;30 of119 topic SQL fences remain illustrative fragments not executed independently. Cleanup confirmed the isolated verification schema was removed. `git diff --check` passed.
+
+## Handbook Presentation (2026-12-30)
+
+The user approved a presentation cleanup across all reader-facing notes. The handbook is a standalone learning reference, not a conversation archive. This supersedes the earlier requirement to display source checkpoints and "Extra (not from my sessions)" headings in topic pages. Historical entries above describe earlier layouts; their source mappings remain valid, but their old heading labels are not current navigation.
+
+Source attribution, transcript version identifiers and line ranges, screenshot registers, update chronology, and added-material provenance now belong only in this coverage file. Incoming transcripts remain replaceable, disposable inputs, not dependencies of the handbook. No source file was modified or deleted during this cleanup.
+
+### Presentation Inventory
+
+- [x] H01 All18 basic topic files: remove source citations and conversation-history prose; retain explanations, analogies, exercises, fixtures and results under subject-based headings -> basic/.
+- [x] H02 All12 intermediate topic files: replace source-based section names; distinguish different datasets by their rows and purpose; preserve every SQL fence, result table and the eight short join-comparison cards -> intermediate/.
+- [x] H03 All six advanced topic files: integrate added explanations under natural headings; preserve both simulated plans, index caveats, numerical workload examples, SQL and result data -> advanced/.
+- [x] H04 Interview cheat sheet: retain all12 answers and actual practice progress under Practice Progress; remove source citations and generation-process prose -> interview/cheat-sheet.md.
+- [x] H05 Reading index: integrate alias scope, cross-type filtering and CROSS JOIN links into normal reading order; keep actual progress linked separately from lessons; remove source-checkpoint appendices -> README.md.
+- [x] H06 Future updates: natural topic headings, provenance only in coverage, distinct versions for replaced transcript files, short query/result/explanation comparisons, and continued protection of personal edits -> prompt.md.
+- [x] H07 Update source-label checks without rejecting ordinary SQL aliases; verify renamed anchors and all retained SQL/results -> verification/check_notes.py.
+
+### Current Navigation
+
+| Material | Natural section or location |
+|---|---|
+| Column-alias rules added in C1 | basic/column-aliases.md, Alias Scope |
+| Eight ON/WHERE comparison cards | intermediate/on-vs-where.md, Filtering Across Join Types |
+| CROSS JOIN explanation | intermediate/joins.md, CROSS JOIN |
+| Runtime snapshots | advanced/mvcc-isolation.md, Snapshot Visibility Example |
+| Personally completed/skipped test topics | interview/cheat-sheet.md, Practice Progress |
+
+### Added-material Provenance
+
+Removing origin labels from reader-facing pages does not turn added examples into historical answers or actual measurements. The following distinctions remain part of the coverage record:
+
+| Material retained in the handbook | Source-derived material | Added teaching material or qualification |
+|---|---|---|
+| Analogies and technical clarifications across topic files | The concepts inventoried in B01-B26, I01-I18, A01-A18 and C1 | Analogies, name-resolution caveats, edge cases and explanatory extensions previously grouped under Extra are now integrated under topical headings |
+| Column-alias multiplication | C1's expression, invalid alias reference and two fixes | The three order_items rows (500,2), (600,2), (250,5), stable output ordering and executable fixture wrappers |
+| Active employee review | T Q23 fixture, requirements and expected result | Worked SQL solution; the original review question was unanswered and is not a completed test attempt |
+| Initial customer summary | T's four customers, five orders and expected totals | Complete worked query; the introductory question had no supplied or evaluated answer |
+| Charlie anti-join | S06 scenario, query bodies and Charlie-only result | Reconstructed three-customer/four-order input; it is not the missing original input. The separate five-customer Q7 dataset still returns Bob, David and Emma |
+| LAG and LEAD | Original seven product-sales rows, requested LAG output and later simple explanation | Complete partitioned LAG solution and full LEAD query; the skipped test question remains untested |
+| Window-frame examples | S10-S11 sale amounts, moving totals, boundaries and tie explanation | Explicit IDs for deterministic two-sale ordering and the additional third row used in the GROUPS example |
+| Join comparison | C1's three customers, two orders, eight query variants and outputs; all eight visual states | CROSS JOIN worked query and optional TEMP setup are practice helpers, not additional source records |
+| Transactions and concurrency | Atomicity, commands, guarded update and locking/isolation requirements | Complete purchase CTE, savepoint practice fixture, optimistic-version example and executable test schedules |
+| Index practice and optimization | Original index concepts, example queries, hypothetical workload, full simulated plans | Executable schema completion, small fixtures, additional candidate DDL and expected practice outputs; small correctness tests do not establish production performance |
+| PostgreSQL18 skip scan | Existing leading-column discussion | Documentation-verified qualification, not a feature executed on the local16.9 runtime |
+
+The twelve cheat-sheet answers and 2/3 practice streak remain unchanged. Levels1/2 are recorded complete; LAG and overselling were skipped, isolation Q5 was unanswered, and Level4 remains pending as a test. Historical corrections and draft mistakes remain covered as technical gotchas without recreating the removed personal answer history.
+
+### Cleanup Verification
+
+Command: `python3 verification/check_notes.py --database postgres`. Passed on PostgreSQL16.9 on2026-12-30. All119 topic SQL fences remain present; the displayed SQL, teaching rows, result values and both simulated plan blocks were preserved through the presentation changes. All eight short join-comparison queries are still tested individually.
+
+| Check | Result |
+|---|---|
+| Reading files | All39 required Markdown files present; all39 fence and ASCII checks passed |
+| Handbook presentation | All38 reader-facing files passed the source-label check; coverage is deliberately excluded |
+| Label-check regression cases | Five checks passed: checkpoint/Extra/citation labels are detected, while ordinary C1/S01 SQL aliases are allowed |
+| Links | All218 local file/heading links resolved after section renaming |
+| Query results | All63 standalone queries and eight shared-fixture join examples passed;67 result tables checked |
+| Regression checks | 21 pinned results,18 required-example checks,nine supplemental results and five expected alias errors passed |
+| Fixture and concurrency checks | All six reviewed fixture groups,26 exercised fixture fences and four two-session schedules passed |
+| Cleanup | The run's isolated schema was confirmed absent after testing; source transcripts were not required by the runner |
+
+Thirty SQL fences remain illustrative fragments not executed independently, as before. PostgreSQL18 skip scan is documentation-verified only; no production benchmark, simulated-time validation, deadlock schedule or crash-durability experiment was added. Reader-facing source-label searches found no remaining checkpoint wrappers, Extra wrappers, transcript citations or screenshot-register identifiers. `git diff --check` passed.

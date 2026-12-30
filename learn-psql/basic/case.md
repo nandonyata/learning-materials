@@ -2,8 +2,6 @@
 
 `CASE` chooses a value using conditions. It checks `WHEN` branches from top to bottom and returns the value from the first TRUE branch; no match and no `ELSE` produces NULL.
 
-Sources: T 1319-1578, 1969-2240; B11, B12, B17, B18. Examples and expected results below are session-derived.
-
 ## Salary Categories
 
 ```sql
@@ -40,7 +38,7 @@ salary >=40000? yes -> Medium
        no             Low
 ```
 
-The original explicit middle condition, `salary >= 40000 AND salary < 70000`, is correct. The upper check is unnecessary after the earlier `>= 70000` branch has failed.
+The explicit middle condition, `salary >= 40000 AND salary < 70000`, is correct. The upper check is unnecessary after the earlier `>= 70000` branch has failed.
 
 ## Shipping Fees and Boundary Values
 
@@ -71,7 +69,7 @@ ORDER BY shipping_fee ASC, amount DESC;
 
 The full middle condition `amount < 3000 AND amount >= 1000` is also valid. Exactly 3000 gets free shipping; exactly 1000 gets fee 100. With a NULL amount, every condition is UNKNOWN, so the omitted `ELSE` preserves a NULL shipping fee.
 
-## Other Session Classifications
+## Stock and Exam Classifications
 
 The [catalog query](calculated-columns.md) uses stock categories: NULL -> Unknown; 0 -> Out of Stock; 1 through 5 -> Low Stock; greater than 5 -> In Stock. Missing the zero branch incorrectly gives Mouse a NULL category.
 
@@ -100,8 +98,6 @@ The [student query](least-greatest.md) preserves missing exams, caps the final s
 - [LEAST and GREATEST](least-greatest.md)
 - [Column aliases](column-aliases.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A receptionist follows a decision checklist and stops at the first instruction that applies. If "all visitors" appears first, a later "VIP visitors" rule never gets a chance.

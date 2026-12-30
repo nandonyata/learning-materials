@@ -2,8 +2,6 @@
 
 `SELECT DISTINCT` removes duplicate output rows. With multiple selected columns, it removes duplicate combinations, not duplicates from each column separately.
 
-Source: T 984-1089, B08. This is the session's seven-employee fixture.
-
 ## Unique Non-NULL Cities
 
 ```sql
@@ -76,12 +74,10 @@ These are the five output combinations; their row order is not specified by this
 - [Query execution order](query-execution-order.md)
 - [Aggregation](../intermediate/aggregation.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Removing duplicate mailing labels means comparing the whole label. Two labels with the same city but different departments are not identical labels.
 
-### NULL Deduplication
+## NULL Deduplication
 
 For duplicate elimination, repeated identical output rows containing NULL collapse to one row. That behavior is different from the UNKNOWN result of ordinary `NULL = NULL` comparisons.

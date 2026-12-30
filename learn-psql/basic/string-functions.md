@@ -2,9 +2,7 @@
 
 String functions transform or inspect text, such as changing case, trimming spaces, joining names, or counting characters. A transformation in `SELECT` affects the output, not the original value used by `WHERE`.
 
-Source: T 2551-2687; B21, B22. All scalar expressions and customer data below come from the sessions.
-
-## Session Function Reference
+## Function Reference
 
 | Function or operator | Example | Result |
 |---|---|---|
@@ -63,8 +61,8 @@ An equivalent WHERE fragment is `city = 'Manila' AND LOWER(email) LIKE '%@gmail.
 
 ## Gotchas
 
-- The first draft stopped after the name expression, with a trailing comma before `FROM`, and had not yet added the requested email, filters, or ordering.
-- The second draft used `email LIKE '%@gmail.com'`; that rejects Alice and Frank's uppercase domains. Lowercasing only the SELECT output cannot fix the filter.
+- Include the requested email output, filters, and ordering, not just the name expression.
+- `email LIKE '%@gmail.com'` rejects Alice and Frank's uppercase domains. Lowercasing only the SELECT output cannot fix the filter.
 - Write `LOWER(email) AS email`; without the alias, the output column is normally named `lower`, not the requested `email`.
 - Use a comma between SELECT expressions, but no trailing comma before `FROM`.
 - Joining text has different NULL behavior depending on the method; see [string concatenation](string-concatenation.md).
@@ -84,12 +82,10 @@ An equivalent WHERE fragment is `city = 'Manila' AND LOWER(email) LIKE '%@gmail.
 - [Column aliases](column-aliases.md)
 - [Query execution order](query-execution-order.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Filtering is choosing which envelopes to open. Lowercasing the printed address on your report afterward does not change which envelopes passed the earlier selection rule.
 
-### Default TRIM Scope
+## Default TRIM Scope
 
 The default `TRIM` removes spaces at the edges, not spaces inside a name, and is not a general removal of every possible whitespace character. `LENGTH(text)` counts characters, not encoded bytes.

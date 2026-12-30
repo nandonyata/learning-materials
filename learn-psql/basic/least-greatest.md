@@ -2,9 +2,7 @@
 
 `LEAST` chooses the smallest of its arguments; `GREATEST` chooses the largest. PostgreSQL ignores NULL arguments unless every argument is NULL.
 
-Source: T 2113-2240, B18. All six scalar examples and the student fixture are from the sessions.
-
-## All Six Session Examples
+## Scalar Examples
 
 | Expression | Result |
 |---|---:|
@@ -89,8 +87,6 @@ David:   missing exam -> explicit CASE -> NULL
 - [NULL logic](null-logic.md)
 - [Calculated columns](calculated-columns.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 `LEAST(score, 100)` is a ceiling that stops a score going too high. `GREATEST(value, 0)` is a floor that stops a known number going below zero. A missing measurement still needs a separate business rule.

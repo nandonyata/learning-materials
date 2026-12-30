@@ -2,11 +2,9 @@
 
 `LAG(value)` reads the previous row's value in window order; `LEAD(value)` reads the next row's value. They let you compare neighboring records without collapsing the individual rows.
 
-Source: T 4665-4734, 4847-4877 (I18).
-
 ## Complete Product-sales Sample
 
-The interview's LAG question was **skipped**, not answered or tested successfully. The worked solution below follows its requirements, but is newly written: neither you nor the interviewer supplied that complete solution during the session.
+Compare each product's revenue with its previous sales record. This sample contains seven records across two products.
 
 | sale_id | product_id | sale_date | revenue |
 |---:|---:|---|---:|
@@ -18,11 +16,9 @@ The interview's LAG question was **skipped**, not answered or tested successfull
 | 6 | 102 | 2026-01-02 | 800 |
 | 7 | 102 | 2026-01-03 | 600 |
 
-## Extra (not from my sessions)
+## Worked Example
 
-### Supplementary Query and Source Expected Result
-
-This added solution uses the original sample above and reproduces the session's supplied expected result. Partition by product, process records by date and then ID, and keep the first row's prior revenue and change as NULL.
+Partition by product, process records by date and then ID, and keep the first row's prior revenue and change as NULL.
 
 ```sql
 WITH sales(sale_id, product_id, sale_date, revenue) AS (
@@ -67,9 +63,9 @@ Product 102:  500 ->  800 ->  600
 
 The first row in each partition has no previous record. NULL subtraction naturally gives NULL, so no `COALESCE` is needed for the requested output.
 
-## Crash-course Three-row Example
+## Three-row Example
 
-The later explanation simplified LAG to one three-record sales sequence. The January dates below use the same 2026 dates as the full source fixture.
+This simpler example uses one three-record sales sequence with the same January 2026 dates and revenues as product 101's first three records above.
 
 ```sql
 WITH sales(sale_date, revenue) AS (
@@ -97,7 +93,6 @@ ORDER BY sale_date;
 - Omitting the ID tie-breaker when multiple records can share a date.
 - Replacing the first previous value with zero when the requirement explicitly says NULL.
 - Sorting only the displayed output and forgetting window ordering.
-- Treating exposure in the crash course as a completed interview test. This question remains not yet tested.
 
 ## Interview Q&A
 
@@ -107,15 +102,13 @@ ORDER BY sale_date;
 
 **Q: Which clause stops comparisons crossing products?** `PARTITION BY product_id`.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Put one product's receipts in a line. While pointing at a receipt, LAG reads the receipt immediately behind your finger; LEAD reads the one immediately ahead. A new product starts a new line.
 
-### LEAD in a Complete Query
+## LEAD in a Complete Query
 
-This added query applies the source's LEAD definition to the same three revenue values; the forward-looking result was not shown in the sessions.
+Apply `LEAD` to the same three revenue values to look forward instead of backward:
 
 ```sql
 WITH sales(sale_date, revenue) AS (
@@ -135,7 +128,7 @@ ORDER BY sale_date;
 | 2026-01-02 | 1500 | 1200 |
 | 2026-01-03 | 1200 | NULL |
 
-### Previous Record Is Not Necessarily Yesterday
+## Previous Record Is Not Necessarily Yesterday
 
 LAG follows row order, not calendar continuity. If a day has no record, the previous available record can be several days earlier. It also reads relative to the partition rather than being restricted by an aggregate's moving frame.
 

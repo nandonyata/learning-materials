@@ -2,11 +2,9 @@
 
 `SELECT` chooses the columns or expressions to return. `FROM` identifies the table supplying the rows; `WHERE`, sorting, and row limits refine the result.
 
-Source: T 126-289, B01. Examples below use session data, not a live database result.
+## Top Three IT Salaries
 
-## Session Example
-
-The first presentation had six employees; the repeated question added Grace. This seven-row version includes both presentations' data.
+Return the three highest-paid IT employees earning more than 50000.
 
 ```sql
 WITH employees(employee_id, name, department, salary) AS (
@@ -41,7 +39,7 @@ employees -> keep IT and salary > 50000 -> choose name/salary
 ## Gotchas
 
 - Selecting only `name, salary` does not prevent filtering by `department`.
-- The original answer omitted `department = 'IT'`. It happened to return the expected three rows, but did not satisfy the requirement.
+- Omitting `department = 'IT'` happens to return the expected three rows in this sample, but does not satisfy the requirement.
 - Check selected columns, every filter, sorting, and the maximum number of records independently.
 
 ## Interview Q&A
@@ -56,8 +54,6 @@ employees -> keep IT and salary > 50000 -> choose name/salary
 - [Calculated columns](calculated-columns.md)
 - [Logical execution order](query-execution-order.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Think of a spreadsheet: `FROM` opens a sheet, `WHERE` hides unwanted rows, and `SELECT` chooses which columns to show.

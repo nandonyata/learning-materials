@@ -2,8 +2,6 @@
 
 A calculated column is a value produced by an expression in `SELECT`, such as a discounted price. Give it an alias so the output has the requested name and can be sorted clearly.
 
-Sources: T 1205-1315, 1969-2109; B10, B17. Data and expected results below are session-derived.
-
 ## Discounted Prices
 
 ```sql
@@ -67,7 +65,7 @@ ORDER BY final_price ASC;
 
 ## Rounding Location Matters
 
-Session counterexample: price 99.95, discount 10%.
+Rounding counterexample: price 99.95, discount 10%.
 
 ```sql
 SELECT 99.95 - ROUND(99.95 * 10 / 100.0, 2) AS round_discount_first,
@@ -83,8 +81,8 @@ The exact discount is 9.995. Rounding it first makes it 10.00; subtracting first
 ## Gotchas
 
 - Treat only NULL discounts as 0%. Do not replace other missing values unless requested.
-- Use decimal arithmetic. `100.0` avoids integer division if the other operands are integers; the original decimal-schema examples already use numeric arithmetic.
-- The two-argument `ROUND(value, 2)` form expects `numeric`, as in these fixtures and the session's `DECIMAL` columns.
+- Use decimal arithmetic. `100.0` avoids integer division if the other operands are integers; examples with decimal operands already use numeric arithmetic.
+- The two-argument `ROUND(value, 2)` form expects `numeric`, as in these fixtures or `DECIMAL` columns.
 - Sort by `final_price`, not original price. The [Product A/B counterexample](column-aliases.md) shows why matching sample output can be misleading.
 - Omitting `stock_quantity = 0` leaves Mouse's stock status NULL because no other branch matches.
 - Round the final price, not an intermediate discount. Monetary rounding rules are part of the requirement.
@@ -102,12 +100,10 @@ The exact discount is 9.995. Rounding it first makes it 10.00; subtracting first
 - [CASE](case.md)
 - [ORDER BY](order-by.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A calculated output is like a receipt's total-after-discount column: the receipt displays a derived value without rewriting the original price tag.
 
-### Not a Stored Generated Column
+## Not a Stored Generated Column
 
 These examples calculate values for one query result. They do not create a PostgreSQL stored or virtual generated column in the table schema. If a calculation arrives as `double precision`, explicitly convert to `numeric` before using `ROUND(value, 2)` and choose precision deliberately.

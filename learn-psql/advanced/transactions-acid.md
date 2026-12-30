@@ -2,7 +2,7 @@
 
 A transaction groups database operations into one unit: commit the changes together, or roll them back together. ACID describes the guarantees and rules that make these units reliable.
 
-Sources: T 4879-4920; A01. The stock example below demonstrates transaction syntax, **not a complete safe purchasing algorithm**.
+The stock example below demonstrates transaction syntax, **not a complete safe purchasing algorithm**.
 
 ## Commands
 
@@ -20,7 +20,7 @@ BEGIN -> update stock -> insert order -> COMMIT
 
 ## Stock and Order Example
 
-Source sample: product 101 is Laptop with stock 1; orders contain `order_id`, `product_id`, and `quantity`. These statements show the source's transaction skeleton:
+In this example, product 101 is Laptop with stock 1; orders contain `order_id`, `product_id`, and `quantity`. These statements show a transaction skeleton:
 
 ```sql
 BEGIN;
@@ -58,7 +58,7 @@ The transaction boundary makes stock deduction and order insertion atomic. The s
 | Isolation | Concurrent transactions interact according to the chosen isolation level |
 | Durability | Committed changes survive a system crash under normal durable configuration |
 
-The session's money-transfer example: deduct money from one account and add it to another in the same transaction. If either operation fails, roll back both.
+For a money transfer, deduct money from one account and add it to another in the same transaction. If either operation fails, roll back both.
 
 ## Common Mistakes
 
@@ -74,15 +74,13 @@ The session's money-transfer example: deduct money from one account and add it t
 
 **Q: Does a transaction alone prevent overselling?** No. Use a conditional update or an appropriate row lock, and insert only if the stock deduction succeeds.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A transfer is one parcel with two required documents. Either both documents are accepted and the parcel is delivered, or the whole parcel comes back. A savepoint is a checkpoint where you can undo only the later paperwork.
 
-### Runnable Setup and Savepoint
+## Runnable Setup and Savepoint
 
-This teaching fixture supplies executable table definitions for the transaction example. Use a fresh session; TEMP tables do not affect permanent tables.
+This teaching fixture supplies executable table definitions for the transaction example. Use a fresh connection; TEMP tables do not affect permanent tables.
 
 ```sql
 CREATE TEMP TABLE products (

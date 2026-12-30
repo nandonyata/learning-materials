@@ -2,8 +2,6 @@
 
 `ON` decides which rows match during a join. `WHERE` filters the resulting rows; a condition there can remove the NULL-extended rows that a left join was supposed to preserve.
 
-Source: T 3103-3286 (I03).
-
 ## Sample Data and Correct Query
 
 The task is to keep **all customers**, but show only completed order details. Alice has a completed and a pending order; Bob has a completed order; Charlie has only cancelled/pending orders; David and Emma have none.
@@ -73,8 +71,8 @@ Charlie has matches, but none passes `WHERE`. David and Emma receive NULL order 
 
 ## Common Mistakes
 
-- The first session draft used `p.order_id`, but no alias `p` existed. Use `o.order_id`.
-- Both early drafts missed a comma before `o.amount`.
+- Using `p.order_id` when no alias `p` exists. Use `o.order_id` with the declared orders alias.
+- Missing a comma before `o.amount` in the select list.
 - `CASE WHEN o.order_id IS NULL THEN NULL ELSE o.order_id END` is redundant. A left join already supplies NULL for missing right-side details.
 - Do not generalize this to "every WHERE turns a left join into an inner join." It is this NULL-rejecting right-side predicate that removes unmatched rows.
 
@@ -86,9 +84,7 @@ Charlie has matches, but none passes `WHERE`. David and Emma receive NULL order 
 
 **Q: Must I write CASE to produce NULL order details?** No. That is built into the outer join.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 `ON` is the rule for attaching a receipt to a customer card. `WHERE` is a final inspection of the cards on the desk. If that inspection throws away every card without a completed receipt, keeping blank cards earlier achieves nothing.
 
@@ -97,3 +93,221 @@ Charlie has matches, but none passes `WHERE`. David and Emma receive NULL order 
 - [Joins](joins.md)
 - [Anti-joins](anti-join.md)
 - [Aggregation](aggregation.md)
+
+## Filtering Across Join Types
+
+This fixture has **three customers and two orders**; it is separate from the five-customer example above. Bob has only a pending order here, rather than a completed order.
+
+Customers:
+
+| id | name |
+|---:|---|
+| 1 | Alice |
+| 2 | Bob |
+| 3 | Charlie |
+
+Orders:
+
+| customer_id | status |
+|---:|---|
+| 1 | completed |
+| 2 | pending |
+
+Each example below uses these same tables. Compare only the position of `o.status = 'completed'`: in `ON`, it controls matching; in `WHERE`, it removes rows from the joined result. These queries have no ORDER BY, so the tables show row contents, not a guaranteed order.
+
+### INNER JOIN
+
+Keep matching pairs only.
+
+#### INNER JOIN: Filter in ON
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+INNER JOIN orders o
+    ON c.id = o.customer_id
+    AND o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+
+**1 row.** Only Alice has a matching completed order.
+
+#### INNER JOIN: Filter in WHERE
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+INNER JOIN orders o
+    ON c.id = o.customer_id
+WHERE o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+
+**1 row.** The join matches Alice and Bob to their orders, then WHERE removes Bob's pending order. Both placements give the same result here.
+
+### LEFT JOIN
+
+Keep every row from the left table: **customers**.
+
+#### LEFT JOIN: Filter in ON
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+LEFT JOIN orders o
+    ON c.id = o.customer_id
+    AND o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+| Bob | NULL |
+| Charlie | NULL |
+
+**3 rows.** All customers remain. Bob's pending order does not qualify as a match, and Charlie has no order, so both get NULL order details.
+
+#### LEFT JOIN: Filter in WHERE
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+LEFT JOIN orders o
+    ON c.id = o.customer_id
+WHERE o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+
+**1 row.** WHERE removes Bob's pending row and Charlie's NULL-extended row. Only Alice has a completed status.
+
+### RIGHT JOIN
+
+Keep every row from the right table: **orders**.
+
+#### RIGHT JOIN: Filter in ON
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+RIGHT JOIN orders o
+    ON c.id = o.customer_id
+    AND o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+| NULL | pending |
+
+**2 rows.** Both orders remain. The pending order fails the ON condition, so it stays without a matching customer: its name becomes NULL, even though Bob exists.
+
+#### RIGHT JOIN: Filter in WHERE
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+RIGHT JOIN orders o
+    ON c.id = o.customer_id
+WHERE o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+
+**1 row.** WHERE removes the pending order after the join. Only Alice's completed order remains.
+
+### FULL JOIN
+
+Keep matching pairs and unmatched rows from **both tables**.
+
+#### FULL JOIN: Filter in ON
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+FULL JOIN orders o
+    ON c.id = o.customer_id
+    AND o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+| Bob | NULL |
+| Charlie | NULL |
+| NULL | pending |
+
+**4 rows.** Alice matches. Bob's customer row and his pending order fail the complete ON condition, so they appear as **two separate unmatched rows**: `(Bob, NULL)` and `(NULL, pending)`. Charlie also remains without an order.
+
+#### FULL JOIN: Filter in WHERE
+
+```sql
+SELECT c.name, o.status
+FROM customers c
+FULL JOIN orders o
+    ON c.id = o.customer_id
+WHERE o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+
+**1 row.** WHERE removes Bob's pending row and Charlie's NULL-extended row. Only Alice's completed row remains.
+
+### Row-count Summary
+
+| Join | Filter in ON: row count | Filter in WHERE: row count |
+|---|---:|---:|
+| INNER | 1 | 1 |
+| LEFT | 3 | 1 |
+| RIGHT | 2 | 1 |
+| FULL | 4 | 1 |
+
+These counts belong to this exact fixture, not every query using these joins. With ordinary equivalent filtering conditions, INNER JOIN placements agree. For outer joins, moving a condition **can** change the result; it does not have to change every possible dataset or predicate.
+
+### Choosing the Clause
+
+| Requirement | Clause |
+|---|---|
+| Define how tables relate | ON |
+| Restrict qualifying matches while preserving rows from the join's preserved side(s) | ON |
+| Remove rows from the final joined result | WHERE |
+| Filter aggregated groups | HAVING |
+
+Not every WHERE condition turns a LEFT JOIN into an INNER JOIN. A NULL check can deliberately select unmatched rows; see the [complete anti-join example](anti-join.md). That example uses `WHERE o.order_id IS NULL`, but the two-column orders fixture here has **no order_id**. Use the anti-join page's actual non-NULL match key and schema rather than copying that fragment into this fixture.
+
+**Interview answer:** ON controls matching; WHERE controls which joined rows survive. With an outer join, decide which side must remain even without a qualifying match before choosing where to place a filter.
+
+For the join without an ON clause, see [CROSS JOIN](joins.md#cross-join).
+
+### Optional Practice Setup
+
+<details>
+<summary>Optional: set up the shared sample tables in PostgreSQL</summary>
+
+Use a fresh practice connection. These TEMP tables contain exactly the three customers and two orders shown above; run the setup once, then any of the eight short queries in the same connection.
+
+```sql
+CREATE TEMP TABLE customers (id integer, name text);
+INSERT INTO customers VALUES
+    (1, 'Alice'), (2, 'Bob'), (3, 'Charlie');
+
+CREATE TEMP TABLE orders (customer_id integer, status text);
+INSERT INTO orders VALUES
+    (1, 'completed'), (2, 'pending');
+```
+
+The tables disappear when the connection closes. Use a different connection for examples elsewhere that also create TEMP tables named customers or orders.
+
+</details>

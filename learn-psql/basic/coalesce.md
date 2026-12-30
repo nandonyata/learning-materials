@@ -2,9 +2,7 @@
 
 `COALESCE` returns the first non-NULL argument, reading from left to right. If all its arguments are NULL, its result is NULL.
 
-Sources: T 1093-1201, 1205-1315, 2808-2909; B09, B10, B24; S01. Examples and expected results below are session-derived.
-
-## All Four Session Examples
+## First Non-NULL Value Examples
 
 ```sql
 SELECT COALESCE(NULL, 0) AS first_example,
@@ -50,11 +48,11 @@ ORDER BY price DESC NULLS LAST;
 
 ## Gotchas
 
-- PostgreSQL's descending sort puts NULL first by default. The original draft forgot `NULLS LAST`.
+- PostgreSQL's descending sort puts NULL first by default. Use `NULLS LAST` to keep missing prices at the bottom.
 - Do not replace NULL prices with zero here: the requirement only replaces missing stock.
 - Zero stock is already non-NULL; `COALESCE` keeps it.
 - `COALESCE(discount, 0)` makes a missing percentage act as 0%, as required in [calculated columns](calculated-columns.md).
-- `COALESCE(phone_number, 'Not provided')` supplies the session's display text for missing phone numbers; see [concatenation](string-concatenation.md).
+- `COALESCE(phone_number, 'Not provided')` supplies display text for missing phone numbers; see [concatenation](string-concatenation.md).
 
 ## Interview Q&A
 
@@ -71,12 +69,10 @@ ORDER BY price DESC NULLS LAST;
 - [String concatenation](string-concatenation.md)
 - [Aggregation](../intermediate/aggregation.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Read a contact list in priority order: use the first phone number that is actually filled in. A filled-in value of zero is still filled in; a blank answer is missing.
 
-### Types and Storage
+## Types and Storage
 
 Arguments need compatible types. This expression changes the query's displayed value, not the stored row. Empty text is not NULL, so `COALESCE('', 'fallback')` returns empty text, not the fallback.

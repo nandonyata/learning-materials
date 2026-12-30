@@ -34,6 +34,10 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 NULL = "__SQL_NULL__"
+HANDBOOK_SOURCE_MARKERS = re.compile(
+    r"^#{1,6}[^\n]*(?:Checkpoint C\d+|Extra \(not from my sessions\))"
+    r"|^(?:Sources?:|Session coverage:)"
+    r"|PostgreSQL_Interview_Conversation\.md|psql-screenshots/", re.M)
 TOPICS = {
     "basic": "booleans calculated-columns case coalesce column-aliases date-ranges "
              "distinct filtering least-greatest like-ilike limit-offset null-logic "
@@ -253,6 +257,19 @@ def slug(text):
 
 
 def static_checks(checks):
+    for text, expected in (
+        ("## Checkpoint C1: Alias Scope", True),
+        ("## Extra (not from my sessions)", True),
+        ("Source: T 10-20", True),
+        ("A table alias such as `C1` qualifies an input column.", False),
+        ("A table alias such as `S01` qualifies an input column.", False),
+    ):
+        def check_style_rule(text=text, expected=expected):
+            if bool(HANDBOOK_SOURCE_MARKERS.search(text)) != expected:
+                raise ValueError("source-label check misclassified ordinary SQL prose or a citation")
+
+        checks.check("handbook style rules", text, check_style_rule)
+
     required = ["README.md", "coverage.md", "interview/cheat-sheet.md"]
     required += [folder + "/" + name + ".md"
                  for folder, names in TOPICS.items() for name in names.split()]
@@ -288,6 +305,15 @@ def static_checks(checks):
 
         checks.check("ASCII", str(path.relative_to(ROOT)) + " ASCII", check_ascii)
         documents[path] = "".join(visible)
+
+        if path.name != "coverage.md":
+            def check_handbook_style():
+                marker = HANDBOOK_SOURCE_MARKERS.search(documents[path])
+                if marker:
+                    raise ValueError("move source bookkeeping to coverage.md: " + marker[0])
+
+            checks.check("handbook style", str(path.relative_to(ROOT)) + " topic-based presentation",
+                         check_handbook_style)
 
     anchors = {}
     for path, text in documents.items():
@@ -412,6 +438,8 @@ def regression_checks(db, checks, blocks, results):
         ("intermediate/running-totals.md", "AS running_total\nFROM sales", (2,), [[100], [300], [450], [750]]),
         ("intermediate/window-frames.md", "AS last_3_total", (2,), [[100], [300], [450], [650]]),
         ("intermediate/subqueries.md", "AS company_average", None, [["67857.14"]]),
+        ("basic/column-aliases.md", "VALUES (500, 2), (600, 2), (250, 5)", None, [[1200], [1250]]),
+        ("intermediate/joins.md", "FROM customers c CROSS JOIN orders o", None, [["Alice", "completed"]]),
     ]
     for filename, contains, columns, expected in cases:
         # Both anti-join formulations must independently satisfy the same oracle.
@@ -456,19 +484,50 @@ def regression_checks(db, checks, blocks, results):
             SELECT LOWER('HELLO') AS email;
             """, [[12, 1], [11, 2], ["hello"]]),
         ("LEAST/GREATEST all NULL", "SELECT LEAST(NULL,NULL), GREATEST(NULL,NULL);", [[None, None]]),
+        ("checkpoint input-column collision and valid table alias", """
+            WITH order_items(price, quantity, total) AS (VALUES (600, 2, 0))
+            SELECT COUNT(*) FROM order_items WHERE total > 1000;
+            WITH order_items(price, quantity, total) AS (VALUES (600, 2, 0))
+            SELECT i.price * i.quantity AS total FROM order_items i
+            WHERE i.price * i.quantity > 1000;
+            """, [[0], [1200]]),
+        ("checkpoint unfiltered CROSS JOIN has six pairs", """
+            WITH customers(id, name) AS (VALUES (1,'Alice'),(2,'Bob'),(3,'Charlie')),
+                 orders(customer_id, status) AS (VALUES (1,'completed'),(2,'pending'))
+            SELECT COUNT(*) FROM customers CROSS JOIN orders;
+            """, [[6]]),
     ]
     for label, sql, expected in extras:
         checks.check("supplemental regression", label,
                      lambda sql=sql, expected=expected: equal_rows(db.run(sql, readonly=True), expected))
-    for clause in ("WHERE label > 0", "GROUP BY v HAVING label > 0"):
-        def alias_error(clause=clause):
+    alias_errors = [
+        (clause, "WITH x(v) AS (VALUES (1)) SELECT v+1 AS label FROM x " + clause + ";", "label")
+        for clause in ("WHERE label > 0", "GROUP BY v HAVING label > 0")
+    ]
+    alias_errors += [
+        ("checkpoint WHERE", """
+            WITH order_items(price, quantity) AS (VALUES (600, 2))
+            SELECT price * quantity AS total FROM order_items WHERE total > 1000;
+            """, "total"),
+        ("checkpoint JOIN ON", """
+            WITH order_items(price, quantity) AS (VALUES (600, 2))
+            SELECT i.price * i.quantity AS total FROM order_items i
+            JOIN (VALUES (1000)) threshold(minimum_total) ON total > threshold.minimum_total;
+            """, "total"),
+        ("checkpoint sibling SELECT expression", """
+            WITH order_items(price, quantity) AS (VALUES (600, 2))
+            SELECT price * quantity AS total, total + 1 FROM order_items;
+            """, "total"),
+    ]
+    for label, sql, column in alias_errors:
+        def alias_error(sql=sql, column=column):
             result = subprocess.run(db.base + ["-v", "VERBOSITY=verbose", "-c",
-                                    "WITH x(v) AS (VALUES (1)) SELECT v+1 AS label FROM x " + clause + ";"],
+                                    sql],
                                     env=db.env(True), text=True, capture_output=True, timeout=25)
-            if not result.returncode or "42703" not in result.stderr or '"label"' not in result.stderr:
+            if not result.returncode or "42703" not in result.stderr or '"' + column + '"' not in result.stderr:
                 raise ValueError("expected undefined-column SQLSTATE 42703: " + result.stderr)
 
-        checks.check("expected SQL errors", "same-query alias unavailable in " + clause, alias_error)
+        checks.check("expected SQL errors", "same-query alias unavailable in " + label, alias_error)
 
     fanout = find_block(blocks, "intermediate/join-fan-out.md", "AS item_total")
 
@@ -544,7 +603,48 @@ def fixture_checks(db, checks, blocks):
                      [[1, 101, 1], [101, 0], [101, 1], [101, 0], [101, 1]]))
     for label, fixture, expected in fixtures:
         checks.check("reviewed fixtures", label,
-                     lambda fixture=fixture, expected=expected: equal_rows(db.run(fixture), expected))
+                      lambda fixture=fixture, expected=expected: equal_rows(db.run(fixture), expected))
+
+    join_file = "intermediate/on-vs-where.md"
+    join_setup = sql(join_file, "CREATE TEMP TABLE customers")
+    completed = [["Alice", "completed"]]
+    unmatched_customers = [["Bob", None], ["Charlie", None]]
+    unmatched_order = [[None, "pending"]]
+    on_results = {
+        "INNER": completed,
+        "LEFT": completed + unmatched_customers,
+        "RIGHT": completed + unmatched_order,
+        "FULL": completed + unmatched_customers + unmatched_order,
+    }
+    counts = {}
+    for join, on_result in on_results.items():
+        for placement, expected in (("ON", on_result), ("WHERE", completed)):
+            heading = "#### " + join + " JOIN: Filter in " + placement
+            examples = [block for block in blocks if str(block.path.relative_to(ROOT)) == join_file
+                        and block.language == "sql" and block.heading == heading]
+
+            def check_join(examples=examples, expected=expected, join=join, placement=placement):
+                if len(examples) != 1:
+                    raise ValueError("expected exactly one short query for this join/placement")
+                block = examples[0]
+                used.add(block.label)
+                result = db.run(join_setup + block.text)
+                equal_rows(result, expected, unordered=True)
+                table = table_after(block, blocks)
+                if table is None:
+                    raise ValueError("missing result table immediately after the example")
+                equal_rows(result, table, unordered=True)
+                counts[join, placement] = len(result)
+                checks.counts["checkpoint join result rows"] += len(result)
+                checks.counts["Markdown result tables checked"] += 1
+
+            checks.check("checkpoint join examples", join + " JOIN filter in " + placement, check_join)
+
+    def check_join_counts():
+        actual = [[join, counts.get((join, "ON")), counts.get((join, "WHERE"))] for join in on_results]
+        equal_rows(actual, [["INNER", 1, 1], ["LEFT", 3, 1], ["RIGHT", 2, 1], ["FULL", 4, 1]])
+
+    checks.check("supplemental regression", "checkpoint eight join/placement counts", check_join_counts)
     checks.counts["reviewed fixture SQL fences"] = len(used)
     checks.counts["topic SQL fences excluded from execution"] = (
         checks.counts["non-standalone topic SQL fences"] - len(used))

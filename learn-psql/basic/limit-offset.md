@@ -2,8 +2,6 @@
 
 `LIMIT` caps the number of returned rows. `OFFSET` skips rows in the ordered result, letting a query return a particular page.
 
-Sources: T 880-980, 1582-1851; B07, B13, B14, B15; S03. All fixtures and expected results here are from the sessions.
-
 ## January Orders: Page Two
 
 ```sql
@@ -36,7 +34,7 @@ ordered January completed IDs: 105  107 | 104  103 | 101
                                  page 1  page 2    page 3
 ```
 
-The failed draft used `created_at = '2026-01-01'` and omitted completed status. Equality matches only midnight, not January. A last-day `BETWEEN` upper endpoint also misses most of January 31; see [date ranges](date-ranges.md).
+`created_at = '2026-01-01'` matches only midnight, not January. The query also requires completed status. A last-day `BETWEEN` upper endpoint misses most of January 31; see [date ranges](date-ranges.md).
 
 ## Offset Formula
 
@@ -46,7 +44,7 @@ For page numbers starting at one:
 offset = (page_number - 1) * page_size
 ```
 
-The session's ten-record illustration supports page sizes 2, 3, and 5:
+A ten-record example with page sizes 2, 3, and 5:
 
 | Page size | Page-two OFFSET | Page-two positions | Total pages for 10 rows |
 |---:|---:|---|---:|
@@ -100,12 +98,10 @@ LIMIT 3;
 - [Date ranges](date-ranges.md)
 - [Filtering](filtering.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Imagine numbered seats in an already sorted queue. Page two with two seats per page walks past seats one and two, then reads seats three and four.
 
-### Changing Data
+## Changing Data
 
 Separate page requests can shift when rows are inserted or deleted between requests. A deterministic sort solves ties, not that concurrency problem. Very large offsets can also be expensive because skipped rows still need to be processed.

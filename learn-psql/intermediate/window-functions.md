@@ -2,8 +2,6 @@
 
 A window function calculates across related rows while keeping the individual rows in the result. `OVER (...)` describes the window; `PARTITION BY` optionally splits it into independent groups.
 
-Sources: S09; T 4531-4535, 4847-4877 (I13 and window-function context).
-
 ## Is PARTITION BY Required?
 
 No. `OVER ()` treats all input rows as one partition. `OVER (PARTITION BY department)` performs the calculation separately for each department.
@@ -14,9 +12,9 @@ Look for the words **"per"**, **"each"**, and **"within"**:
 - "Top earner in the company" does not need a department partition.
 - "Running spending per customer" suggests `PARTITION BY customer_id`.
 
-## Complete Screenshot Sample
+## Five-employee Sample
 
-These are S09's five employees, not the eight-employee average sample or the ten-employee ranking sample used elsewhere.
+This example uses five employees with its own salary values, separate from the [eight-employee average sample](subqueries.md#complete-employee-sample) and the [ten-employee ranking sample](ranking-functions.md#complete-ten-employee-sample).
 
 ```sql
 WITH employees(name, department, salary) AS (
@@ -74,7 +72,7 @@ ORDER BY department;
 
 `GROUP BY` creates one row per group. A window calculation adds context to each retained detail row.
 
-## Functions from the Sessions
+## Common Window Functions
 
 | Function | Purpose |
 |---|---|
@@ -88,11 +86,11 @@ ORDER BY department;
 
 `PARTITION BY` selects the independent groups; window `ORDER BY` defines sequence; a frame specifies which rows around the current row an aggregate uses.
 
-## Common Mistakes and Source Clarification
+## Common Mistakes
 
 - Thinking `PARTITION BY` is mandatory. Without it, the rows form one partition.
 - Thinking partitioning collapses employees into department rows. That is what grouped aggregation does, not this window query.
-- Calling `SUM(amount) OVER ()` a running total. The crash-course summary abbreviated this too far: an empty `OVER ()` gives a whole-window total. A running total needs window ordering and a suitable cumulative frame.
+- Calling `SUM(amount) OVER ()` a running total. An empty `OVER ()` gives a whole-window total. A running total needs window ordering and a suitable cumulative frame.
 - Confusing the window's ordering with the final output ordering; use an outer `ORDER BY` for presentation.
 - Trying to filter a newly calculated window result in the same query level's `WHERE`; use a CTE or subquery first.
 
@@ -104,13 +102,11 @@ ORDER BY department;
 
 **Q: When do I reach for partitioning?** When the question asks for a calculation per customer, in each department, or within another group while retaining detail rows.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Give every employee a copy of their department's total payroll, plus a copy of the company's total payroll. Nobody loses their own employee card. `GROUP BY` instead replaces the employee cards with one summary card per department.
 
-### Which Rows Are Visible?
+## Which Rows Are Visible?
 
 Windows operate on the rows remaining after this query level's `FROM`, `WHERE`, grouping, and `HAVING`. For example, filtering to IT before calculating `SUM(salary) OVER ()` would give 240000, not the original whole-company 340000.
 

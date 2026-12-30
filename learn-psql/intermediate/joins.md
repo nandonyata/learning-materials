@@ -2,8 +2,6 @@
 
 A join combines rows from two tables using a matching condition. `JOIN` without a type means `INNER JOIN` in PostgreSQL.
 
-Source: T 2986-3100 (I02).
-
 ## Join Types
 
 | Join of A and B | Rows retained | Missing side |
@@ -24,7 +22,7 @@ The result contains one row for each matching pair, not necessarily one row per 
 
 ## Sample Data and Query
 
-Find completed orders belonging to Manila customers, highest amount first. The `VALUES` clauses contain the complete session sample, so this statement runs without pre-existing tables.
+Find completed orders belonging to Manila customers, highest amount first. The `VALUES` clauses contain the complete sample, so this statement runs without pre-existing tables.
 
 ```sql
 WITH customers(customer_id, name, city) AS (
@@ -72,9 +70,7 @@ ORDER BY o.amount DESC;
 
 **Q: Does `FULL OUTER JOIN` mean every possible pair?** No. It returns matching pairs plus unmatched rows from either side.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Imagine matching customer cards to receipts by customer number. An inner join lays out only card-receipt matches. A left join keeps every customer card on the desk, leaving the receipt space blank when no receipt matches.
 
@@ -84,3 +80,31 @@ Imagine matching customer cards to receipts by customer number. An inner join la
 - [Anti-joins](anti-join.md)
 - [Aggregation](aggregation.md)
 - [Join fan-out](join-fan-out.md)
+
+## CROSS JOIN
+
+A `CROSS JOIN` has **no ON clause**; use `WHERE` when you want to filter its result. For an INNER/LEFT/RIGHT/FULL comparison, see [filtering across join types](on-vs-where.md#filtering-across-join-types).
+
+A CROSS JOIN forms every possible left/right pair, unlike a FULL OUTER JOIN, which returns matches and unmatched rows. Think of pairing each customer card with every receipt before a filter decides which pairs to keep.
+
+With the three customers and two orders below, an unfiltered CROSS JOIN produces six pairs. This query filters those pairs to the matching completed order:
+
+```sql
+WITH customers(id, name) AS (
+    VALUES (1, 'Alice'), (2, 'Bob'), (3, 'Charlie')
+), orders(customer_id, status) AS (
+    VALUES (1, 'completed'), (2, 'pending')
+)
+SELECT c.name, o.status
+FROM customers c CROSS JOIN orders o
+WHERE c.id = o.customer_id
+  AND o.status = 'completed';
+```
+
+| name | status |
+|---|---|
+| Alice | completed |
+
+This illustrates the WHERE rule, not a recommendation to replace ordinary relationship joins with CROSS JOIN. Omitting the relationship filter would keep each completed order paired with every customer.
+
+**Q: Can I write CROSS JOIN orders ON ...?** Not with CROSS JOIN syntax. Use an ordinary INNER JOIN with ON when expressing that matching relationship.

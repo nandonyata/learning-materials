@@ -2,8 +2,6 @@
 
 A column alias gives an output column a readable name, using `expression AS name`. In PostgreSQL, that name is available in some clauses of the same query but not all of them.
 
-Sources: T 1205-1315, 2551-2687; B10, B21; S02. The example uses the session's Product A/B counterexample.
-
 ## Which Clauses Accept a SELECT Alias?
 
 | Clause | SELECT alias supported? |
@@ -13,7 +11,7 @@ Sources: T 1205-1315, 2551-2687; B10, B21; S02. The example uses the session's P
 | HAVING | No |
 | ORDER BY | Yes |
 
-## Session Example
+## Sorting by a Calculated Price
 
 ```sql
 WITH products(product_name, price, discount) AS (
@@ -59,16 +57,110 @@ ORDER BY final_price            -> sorts that calculated value
 - [Aggregation](../intermediate/aggregation.md)
 - [CTEs](../intermediate/cte.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 An alias is a label on the finished package. Some later handling steps can read the label, but it is not a new field stored on every original row.
 
-### PostgreSQL Name Resolution
+## PostgreSQL Name Resolution
 
 The clause table describes simple output-name references, not permission to use an alias anywhere inside another expression. Avoid aliases that collide with input-column names: an ambiguous simple name favors the input column in `GROUP BY`, but the output column in `ORDER BY`.
 
-### Aliases Do Not Mutate Input
+## Aliases Do Not Mutate Input
 
 `LOWER(email) AS email` changes the output expression and label. A same-query `WHERE email ...` still reads the input column, not that transformed output.
+
+## Alias Scope
+
+Two additional places cannot reference a SELECT output alias from the same query level:
+
+| Location | SELECT alias supported? |
+|---|---|
+| JOIN ON | No |
+| Another expression in the same SELECT list | No |
+
+These restrictions concern **column aliases created by SELECT**, not table aliases introduced in FROM, such as `customers c`. The latter can qualify input columns in `ON` or `WHERE`.
+
+### Multiplication Example
+
+This deliberately invalid query uses `order_items` with `price` and `quantity`, assuming no input column named `total` exists:
+
+```sql
+SELECT price * quantity AS total
+FROM order_items
+WHERE total > 1000;
+```
+
+`WHERE` cannot see the output alias. If the table already has an input column named `total`, the name can instead resolve to that input column, not the multiplication result; see the name-resolution notes above.
+
+There are two remedies. Repeat the expression:
+
+```sql
+SELECT price * quantity AS total
+FROM order_items
+WHERE price * quantity > 1000;
+```
+
+Or expose the calculated column through a CTE:
+
+```sql
+WITH calculated AS (
+    SELECT price * quantity AS total
+    FROM order_items
+)
+SELECT total
+FROM calculated
+WHERE total > 1000;
+```
+
+At the outer query level, `total` is an input column supplied by `calculated`, so `WHERE` can use it. A derived-table subquery can expose it in the same way.
+
+### Interview Follow-up
+
+**Q: Can I calculate total and then use that alias in the next SELECT expression?** Not at the same query level. Repeat the expression, or make the calculation an input column of an outer query.
+
+**Q: Does this prohibit WHERE c.name when c is a table alias?** No. `c.name` refers to an input column through a FROM/table alias, not a new SELECT output alias.
+
+### Worked Example
+
+These sample `order_items` rows make the two remedies runnable; the final `ORDER BY` gives a stable displayed result.
+
+| price | quantity | price * quantity |
+|---:|---:|---:|
+| 500 | 2 | 1000 |
+| 600 | 2 | 1200 |
+| 250 | 5 | 1250 |
+
+```sql
+WITH order_items(price, quantity) AS (
+    VALUES (500, 2), (600, 2), (250, 5)
+)
+SELECT price * quantity AS total
+FROM order_items
+WHERE price * quantity > 1000
+ORDER BY total;
+```
+
+| total |
+|---:|
+| 1200 |
+| 1250 |
+
+The CTE remedy with the same input:
+
+```sql
+WITH order_items(price, quantity) AS (
+    VALUES (500, 2), (600, 2), (250, 5)
+), calculated AS (
+    SELECT price * quantity AS total
+    FROM order_items
+)
+SELECT total
+FROM calculated
+WHERE total > 1000
+ORDER BY total;
+```
+
+| total |
+|---:|
+| 1200 |
+| 1250 |

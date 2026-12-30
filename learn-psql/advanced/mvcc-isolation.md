@@ -2,9 +2,7 @@
 
 Multi-Version Concurrency Control (MVCC) keeps row versions so each query can see data appropriate to its snapshot. Isolation levels determine which committed changes become visible during a transaction and which concurrency anomalies are prevented.
 
-Sources: T 4795-4839, 4990-5037; A04-A05. This material was explained after the interactive interview paused; it is **not a tested answer from you**.
-
-## The Paused Question
+## Snapshot Visibility Example
 
 Table: `products(product_id INT PRIMARY KEY, stock INT NOT NULL)`. Initial data: `(101, 10)`.
 
@@ -76,13 +74,11 @@ PostgreSQL's REPEATABLE READ prevents phantom reads, even though the SQL standar
 
 **Q: Are readers and writers completely nonblocking?** No. MVCC reduces ordinary read/write blocking, but conflicting writes and explicit locks can still block.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 READ COMMITTED is like opening a fresh news page for each statement. REPEATABLE READ is like keeping the same printed edition for the transaction. SERIALIZABLE adds checks so the complete set of decisions is consistent with some one-at-a-time ordering.
 
-### Run the Scenario in Two Sessions
+## Run the Scenario in Two Sessions
 
 Use an isolated practice database and a table visible to both sessions, not TEMP tables. Create `products` with the schema/data above. In session A, replace its first command with one of:
 

@@ -2,8 +2,6 @@
 
 `WHERE` keeps rows for which a condition is TRUE. Combine conditions with `AND`, use `IN` for allowed values, and use `IS NULL` or `IS NOT NULL` for missing values.
 
-Sources: T 126-604, 736-980, 1728-1965; B01, B04, B06, B07, B15, B16; S04. Fixtures and expected results below come from the sessions.
-
 ## Basic Selection
 
 The [self-contained SELECT example](select.md) retrieves the top three IT employees earning more than 50000: Charlie 80000, Emma 72000, Alice 65000. Omitting the IT condition is wrong even when those happen to be the top three in the whole sample.
@@ -71,7 +69,7 @@ LIMIT 2 OFFSET 2;
 | 104 | David | 3000 | 2026-03-15 14:00 |
 | 102 | Bob | 1500 | 2026-03-05 12:00 |
 
-Qualifying IDs before pagination are 105, 107, 104, 102. The source's page-two result is consistent with its data.
+Qualifying IDs before pagination are 105, 107, 104, 102; page two returns 104, 102.
 
 ## Open, High/Urgent, Unassigned June Tickets
 
@@ -101,7 +99,7 @@ LIMIT 2;
 | 5 | API timeout | high |
 | 2 | Payment error | urgent |
 
-The session also suggests `ORDER BY created_at DESC, ticket_id DESC` to make ties deterministic. This is an optional improvement to the original correct answer.
+Optionally use `ORDER BY created_at DESC, ticket_id DESC` to make ties deterministic.
 
 ## Gotchas
 
@@ -110,7 +108,7 @@ The session also suggests `ORDER BY created_at DESC, ticket_id DESC` to make tie
 - Use `salary IS NOT NULL` for an assigned salary, not `salary IS NULL`. The complete hire-date example is in [ORDER BY](order-by.md).
 - `amount >= 3000` already excludes NULL amounts. Adding `amount IS NOT NULL` is valid but redundant in that conjunction.
 - An unquoted `2026-03-01` is subtraction, not a date literal. The March upper bound must compare `paid_at`, not a numeric expression, with April 1.
-- The failed March draft also omitted `amount >= 1000`.
+- The March payment query also requires `amount >= 1000`.
 - For timestamp months use `>= start AND < next_start`, not a last-day midnight endpoint. See [date ranges](date-ranges.md) and the [January page-two query](limit-offset.md).
 
 ## Interview Q&A
@@ -129,8 +127,6 @@ The session also suggests `ORDER BY created_at DESC, ticket_id DESC` to make tie
 - [Date ranges](date-ranges.md)
 - [LIMIT and OFFSET](limit-offset.md)
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 A support queue is a set of admission gates: a ticket must pass the open-status gate, priority gate, unassigned gate, and June-date gate. Passing only some gates is not enough when they are joined by `AND`.

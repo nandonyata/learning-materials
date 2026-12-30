@@ -2,11 +2,9 @@
 
 A window frame selects which rows around the current row participate in a frame-sensitive calculation, such as a window sum or average. It can grow from the start or slide over a limited number of neighboring rows.
 
-Sources: S10-S11; T 4628-4661 (I16-I17).
-
 ## Last Three Rows and Moving Average
 
-Use the screenshot's complete four-sale sample. `2 PRECEDING` plus the current row means **up to three rows**, not three earlier rows plus the current one.
+Use the four-sale sample below. `2 PRECEDING` plus the current row means **up to three rows**, not three earlier rows plus the current one.
 
 ```sql
 WITH sales(sale_date, amount) AS (
@@ -68,14 +66,14 @@ For a cumulative total, use `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. 
 
 Peers have equal values for **all** window `ORDER BY` expressions. With window ordering but no explicit frame, PostgreSQL uses `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. A sum therefore includes all peers at the current ordering value, not just one physical row.
 
-The screenshot's two same-date sales illustrate the difference:
+Two same-date sales illustrate the difference:
 
 | amount | Default date-only RANGE total | ROWS total with 100 ordered before 200 |
 |---:|---:|---:|
 | 100 | 300 | 100 |
 | 200 | 300 | 300 |
 
-`ROWS` alone does not tell PostgreSQL which tied row comes first. For a stable row-by-row running total, use both `ROWS` and a unique tie-breaker such as `sale_id` in the window ordering. The six-order transcript example already orders by `order_date, order_id`, so even the default frame works there: no two rows tie on that full ordering.
+`ROWS` alone does not tell PostgreSQL which tied row comes first. For a stable row-by-row running total, use both `ROWS` and a unique tie-breaker such as `sale_id` in the window ordering. The [six-order running-total example](running-totals.md#per-customer-total-with-same-date-orders) orders by `order_date, order_id`, so even the default frame works there: no two rows tie on that full ordering.
 
 ## Common Mistakes
 
@@ -95,15 +93,13 @@ The screenshot's two same-date sales illustrate the difference:
 
 **Q: How does GROUPS differ from ROWS?** Its offsets count peer groups instead of individual rows.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Slide a three-slot viewing strip across a line of receipts. The current receipt occupies the rightmost slot, and at most two earlier receipts fit beside it. A cumulative frame is a strip whose left edge stays fixed at the first receipt while the right edge moves forward.
 
-### Runnable Ties Comparison
+## Runnable Ties Comparison
 
-This teaching fixture supplies explicit sale IDs for the source's two same-date amounts. The IDs are added to make the `ROWS` order deterministic, not recovered from an unseen source table.
+This teaching fixture gives the two same-date sales explicit IDs to make the `ROWS` order deterministic.
 
 ```sql
 WITH sales(sale_id, sale_date, amount) AS (
@@ -131,9 +127,9 @@ ORDER BY sale_id;
 
 Both sales belong to the same date peer group. Adding a unique ID to the `RANGE` or `GROUPS` ordering would split that date peer group, so choose the ordering according to the intended meaning.
 
-### GROUPS Offset Example
+## GROUPS Offset Example
 
-This added third sale makes the difference between counting one preceding **row** and one preceding **date peer group** visible. The extra row is teaching data, not a session fixture.
+This teaching example adds a third sale on the next date to make the difference between counting one preceding **row** and one preceding **date peer group** visible.
 
 ```sql
 WITH sales(sale_id, sale_date, amount) AS (

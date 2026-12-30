@@ -1,7 +1,5 @@
 # PostgreSQL Interview Cheat Sheet
 
-Source: T 5256-5279, checked against S13. These are recall answers from the sessions, not evidence that each topic has been tested.
-
 | # | Interview question | Short answer to remember |
 |---|---|---|
 | 1 | What is a transaction? | A unit of operations that succeeds or rolls back together. |
@@ -23,8 +21,8 @@ Do not immediately answer "add an index" when asked how to optimize a database q
 
 `EXPLAIN ANALYZE` actually executes the statement, including writes. An index also needs storage and maintenance. For overselling, insert the order only if the stock deduction succeeds, inside the same transaction.
 
-## Test Checkpoint
+## Practice Progress
 
-Levels 1 and 2 are recorded as completed, but Level 1 was advanced at the user's request, not after mastering every question. Level 3 Q1 and Q2 were correct; the streak is **2/3**. Q3 (LAG) and Q4 (overselling) were skipped and remain **not yet tested**. Q5 (isolation) was unanswered and remains **not yet tested**. Level 4 is pending as a test despite later explanations.
+Levels 1 and 2 are recorded as completed, but Level 1 was advanced at the user's request, not after mastering every question. Level 3 Q1 and Q2 were correct; the streak is **2/3**. Q3 (LAG) and Q4 (overselling) were skipped and remain **not yet tested**. Practice is paused at Q5 (isolation), which was unanswered and remains **not yet tested**. Level 4 is pending as a test despite later explanations.
 
-Only when explicitly asked to continue the test, resume with a fresh isolation-level question at Level 3 Q5, retaining the 2/3 streak. Creating these notes does not resume the test.
+Only when explicitly asked to continue the test, resume with a fresh isolation-level question at Level 3 Q5, retaining the 2/3 streak.

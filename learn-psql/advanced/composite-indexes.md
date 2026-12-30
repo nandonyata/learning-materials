@@ -2,8 +2,6 @@
 
 A composite, or multicolumn, index has more than one key column. For a B-tree, the column order defines the ordering of entries and strongly affects which query patterns it supports efficiently.
 
-Session coverage: A07, A12; T 5100-5119; S12. The date-index discussion is translated into English, with technical qualifications under the supplementary heading below.
-
 ## Customer and Date Example
 
 ```sql
@@ -44,7 +42,7 @@ What matters is the index definition's column order, not which condition appears
 
 ## Three Date-Filter Cases
 
-For a B-tree on `(start_date, end_date)`, the session's practical guidance is:
+For a B-tree on `(start_date, end_date)`, the practical guidance is:
 
 | Query filters | Guidance |
 |---|---|
@@ -100,9 +98,7 @@ This explains why leading keys matter. It is an analogy, not a rule that a secon
 - [ORDER BY](../basic/order-by.md)
 - [LIMIT and OFFSET](../basic/limit-offset.md)
 
-## Extra (not from my sessions)
-
-### The Precise B-tree Boundary Rule
+## The Precise B-tree Boundary Rule
 
 For a multicolumn B-tree, equality constraints on leading columns, followed by inequalities on the first column without an equality constraint, bound the scanned index region. Conditions on keys farther to the right can be checked in the index and save table visits, but do not necessarily narrow that region.
 
@@ -115,7 +111,7 @@ For example:
 
 Thus, "leading equality plus the first range" is more precise than "put every filter in a composite index and both will be equally efficient." A broad leading range can still require substantial scanning.
 
-### PostgreSQL 18 Skip Scan
+## PostgreSQL 18 Skip Scan
 
 PostgreSQL 18 added B-tree skip scan. With an index on `(x, y)`, a query filtering only `y` may be served by repeated searches across distinct `x` groups, rather than reading the entire index.
 
@@ -127,9 +123,9 @@ Even before PostgreSQL 18, a second-column-only condition could use a multicolum
 
 The dictionary analogy for skip scan is to revisit each first-letter section and jump to its U subgroup. Whether that beats reading everything depends on how many sections there are and how much can be skipped.
 
-Verified against the [official PostgreSQL 18 multicolumn-index documentation](https://www.postgresql.org/docs/18/indexes-multicolumn.html). The local PostgreSQL version available to the verification workflow is 16.9, so local tests cannot verify PostgreSQL 18 skip-scan runtime behavior. This is a documentation-verified explanation, not a local skip-scan benchmark.
+The [official PostgreSQL 18 multicolumn-index documentation](https://www.postgresql.org/docs/18/indexes-multicolumn.html) describes this behavior. The available local PostgreSQL runtime is 16.9, so local tests cannot verify PostgreSQL 18 skip-scan runtime behavior. This is a documentation-verified explanation, not a local skip-scan benchmark.
 
-### Stand-Alone Date Fixture
+## Stand-Alone Date Fixture
 
 Use a fresh connection for this temporary-table example. It demonstrates matching rows, not whether a tiny table's planner will choose the index.
 
@@ -199,7 +195,7 @@ ON date_windows(end_date, start_date);
 
 This is a candidate to evaluate, not an instruction to keep both indexes automatically.
 
-### Stand-Alone Latest-Orders Fixture
+## Stand-Alone Latest-Orders Fixture
 
 ```sql
 CREATE TEMP TABLE orders (

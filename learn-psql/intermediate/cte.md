@@ -2,11 +2,9 @@
 
 A Common Table Expression (CTE) names a query result with `WITH name AS (...)` so the rest of the statement can reference it like a table. It lets a multi-stage query describe its intermediate results clearly.
 
-Source: T 3888-4042 (I08).
-
 ## Sample Data and Query
 
-The full eight-employee sample is included below. The source schema has an employee primary key, a non-NULL department, and a nullable numeric salary.
+The full eight-employee sample is included below, with unique employee IDs, non-NULL departments, and a nullable numeric salary. In a base-table schema, the employee ID can be declared as the primary key.
 
 Calculate department averages, join them to employees, then return employees strictly above their own average with the salary difference.
 
@@ -101,15 +99,13 @@ A CTE is **not automatically faster**. Modern PostgreSQL may inline eligible CTE
 
 **Q: Why is Henry absent?** `AVG` ignores his NULL input, and `NULL > avg_salary` is UNKNOWN rather than TRUE.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Make a small reference sheet with each department's average, then attach the relevant figure to each employee's card. `department_avg` is the name on that reference sheet, not a new permanent filing cabinet.
 
-### Scope
+## Scope
 
-A CTE belongs to its one SQL statement. It is not a persistent table or a session-wide temporary table; a following statement must define it again if needed.
+A CTE belongs to its one SQL statement. It is not a persistent table or a connection-wide temporary table; a following statement must define it again if needed.
 
 ## Related Topics
 

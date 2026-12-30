@@ -2,8 +2,6 @@
 
 Ranking window functions assign positions within an ordered set without collapsing the original rows. Choose `ROW_NUMBER`, `RANK`, or `DENSE_RANK` according to how ties should behave.
 
-Source: T 4404-4535, 4847-4855 (I12).
-
 ## How Ties Work
 
 | Salary in one department | ROW_NUMBER | RANK | DENSE_RANK |
@@ -78,7 +76,7 @@ ORDER BY department, salary_rank, employee_id;
 
 `PARTITION BY department` restarts the ranks for each department. `ORDER BY salary DESC` defines salary levels. The CTE lets the outer query filter the calculated rank: a window result cannot be filtered in the same query level's `WHERE`.
 
-The source's ten rows contain no NULL salaries. The source also recommends the included `WHERE salary IS NOT NULL` guard if unknown salaries should not qualify in production; it does not change this sample's result.
+The ten rows contain no NULL salaries. The included `WHERE salary IS NOT NULL` guard excludes unknown salaries when they should not qualify in production; it does not change this sample's result.
 
 ## Common Mistakes
 
@@ -95,19 +93,17 @@ The source's ten rows contain no NULL salaries. The source also recommends the i
 
 **Q: Can top two salary levels return three employees?** Yes. Tied employees share the same qualifying level.
 
-## Extra (not from my sessions)
-
-### Analogy
+## Analogy
 
 Think of salary shelves. `DENSE_RANK` labels occupied shelves 1, 2, 3, even if two people stand on shelf 2. `RANK` behaves like competition places, leaving a gap after a tie. `ROW_NUMBER` hands out a different numbered ticket to every person.
 
-### Deterministic Row Numbers
+## Deterministic Row Numbers
 
-If the task instead asks for exactly two employees per department, a unique tie-breaker can make `ROW_NUMBER` deterministic. This is a different requirement from the source's top-two-levels task.
+If the task instead asks for exactly two employees per department, a unique tie-breaker can make `ROW_NUMBER` deterministic. This is a different requirement from the top-two-levels task above.
 
 The expression would be `ROW_NUMBER() OVER (PARTITION BY department ORDER BY salary DESC, employee_id)`, followed by filtering its result in an outer query.
 
-Do not add that ID to the source query's `DENSE_RANK` ordering: it would break salary ties because peers must tie on all window ordering expressions. Keep the ID in the final output ordering instead. A window's ordering defines the calculation, not a guaranteed presentation order; the outer `ORDER BY` controls the displayed rows.
+Do not add that ID to the `DENSE_RANK` ordering above: it would break salary ties because peers must tie on all window ordering expressions. Keep the ID in the final output ordering instead. A window's ordering defines the calculation, not a guaranteed presentation order; the outer `ORDER BY` controls the displayed rows.
 
 ## Related Topics
 
